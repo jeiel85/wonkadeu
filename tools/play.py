@@ -49,6 +49,16 @@ def nodes(xml):
         if words and b: out.append({"says": words[1], "on": 'enabled="true"' in n, "box": tuple(int(v) for v in b.groups())})
     return out
 def middle(b): return ((b[0] + b[2]) / 2, (b[1] + b[3]) / 2)
+def around(box, xml):
+    """The thing to touch that words are written on: the smallest thing around them that can be touched, or the words' own place if there is none.
+    (What the screen tells of a button is two things: the button, which says nothing, and inside it its words, no larger than the letters.)"""
+    found = None
+    for n in re.findall(r"<node [^>]*>", xml):
+        b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
+        if not b or 'clickable="true"' not in n: continue
+        c = tuple(int(v) for v in b.groups())
+        if c[0] <= box[0] and c[1] <= box[1] and c[2] >= box[2] and c[3] >= box[3] and (found is None or (c[2] - c[0]) * (c[3] - c[1]) < (found[2] - found[0]) * (found[3] - found[1])): found = c
+    return found or box
 def find(words, xml=None, starts=False):
     """The middle of the thing that says exactly these words (or begins with them), or None."""
     n = next((n for n in nodes(xml or screen()) if (n["says"].startswith(words) if starts else n["says"] == words)), None)
@@ -65,7 +75,7 @@ def table(xml=None):
         elif m := re.fullmatch(r"내 카드: (.+?)(, 낼 수 있음)?", w):
             # The cards lie one over the other: a card is touched on its own corner, which always shows.
             t["cards"].append({"name": m[1], "ok": bool(m[2]) and n["on"], "at": (n["box"][0] + 40, n["box"][1] + 70), "box": n["box"]})
-        elif m := re.fullmatch(r"(?:(\d+)장|카드) 가져가기", w): t["take"] = {"n": int(m[1] or 0), "on": n["on"] and m[1] is not None, "at": middle(n["box"]), "box": n["box"]}
+        elif m := re.fullmatch(r"(?:(\d+)장|카드) 가져가기", w): t["take"] = {"n": int(m[1] or 0), "on": n["on"] and m[1] is not None, "at": middle(n["box"]), "box": around(n["box"], xml)}
         elif w in ("이겼어요", "졌어요"): t["over"] = w
     # (The panel at the end of a game lies over the pile, which a screen reader then no longer reaches: a game that is over is told by its panel alone.)
     return t if t["over"] or ("top" in t and "them" in t and t["take"]) else None
