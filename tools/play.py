@@ -67,7 +67,8 @@ def table(xml=None):
             t["cards"].append({"name": m[1], "ok": bool(m[2]) and n["on"], "at": (n["box"][0] + 40, n["box"][1] + 70), "box": n["box"]})
         elif m := re.fullmatch(r"(?:(\d+)장|카드) 가져가기", w): t["take"] = {"n": int(m[1] or 0), "on": n["on"] and m[1] is not None, "at": middle(n["box"]), "box": n["box"]}
         elif w in ("이겼어요", "졌어요"): t["over"] = w
-    return t if "top" in t and "them" in t and t["take"] else None
+    # (The panel at the end of a game lies over the pile, which a screen reader then no longer reaches: a game that is over is told by its panel alone.)
+    return t if t["over"] or ("top" in t and "them" in t and t["take"]) else None
 def kept():
     """What is written down (the debug build only): whose turn, the attack, the winner, the deck, the pile and both hands as numbers, and the record."""
     s = save(); m = re.search(r'name="game">([^<]*)<', s); r = re.search(r'name="record">([^<]*)<', s)
@@ -139,10 +140,19 @@ for _ in range(3):
 shot("2-playing"); k = kept()
 if not t["over"]:
     t2 = start(); k2 = kept(); check(k2["mine"] == k["mine"] and k2["pile"] == k["pile"] and sorted(number(c["name"]) for c in t2["cards"]) == sorted(k["mine"]), "left and opened again, the table is as it was")
-    # Rules open, the one across waits; back closes them.
+    # Rules open and back closes them.
     tap(find("놀이 방법")); check(lambda: named("손에 든 카드를 먼저", starts=True), "the rules open"); shot("3-rules")
-    before = kept()["raw"]; time.sleep(3); check(kept()["raw"] == before, "nothing moves while the rules are open")
     sh("input keyevent 4"); check(lambda: not named("손에 든 카드를 먼저", starts=True) and table() is not None, "back closes the rules")
+    # The one across waits while the rules are open: a card is taken (the turn passes) and the rules are opened in the same breath.
+    # (If the emulator is too slow for that and the other has already moved, this is said and not counted as a failure.)
+    t = settle()
+    if not t["over"]:
+        rules = find("놀이 방법", t["xml"]); sh(f"input tap {int(t['take']['at'][0])} {int(t['take']['at'][1])}; input tap {int(rules[0])} {int(rules[1])}")
+        check(lambda: named("손에 든 카드를 먼저", starts=True), "the rules open right after a move"); k = kept()
+        if k["turn"] == 1 and k["winner"] == -1:
+            time.sleep(3); check(kept()["raw"] == k["raw"], "the one across waits while the rules are open")
+            sh("input keyevent 4"); check(lambda: kept()["raw"] != k["raw"], "and moves once they are closed")
+        else: print("skipped: the one across had moved before the rules were open", flush=True); sh("input keyevent 4"); time.sleep(.5)
 
 # A whole game against the bear.
 t, moves = game(); shot("4-over"); k = kept()
@@ -170,12 +180,14 @@ tap(find("소리 끄기")); check(lambda: named("소리 켜기"), "the sound can
 start(); check(named("소리 켜기") and (table() or {}).get("them") == "부엉이", "and stays off, with the owl still across"); tap(find("소리 켜기"))
 
 # Other shapes of screen: everything to touch stays on the screen.
-def inside(what, w, h):
-    t = settle(); things = [c["box"] for c in t["cards"]] + [t["take"]["box"]]; bad = [b for b in things if b[0] < 0 or b[1] < 0 or b[2] > w or b[3] > h]
-    shot(what.replace(" ", "-")); check(not bad and len(t["cards"]) == len(kept()["mine"]), f"{what}: every card and the button are on the screen ({len(things)} things)")
-sh("wm size 720x1280; wm density 320"); time.sleep(2); inside("a small phone", 720, 1280)
-sh("wm size reset; wm density reset; settings put system accelerometer_rotation 0; settings put system user_rotation 1"); time.sleep(3); inside("on its side", 2400, 1080)
-sh("settings put system user_rotation 0"); time.sleep(3); sh("settings put system font_scale 1.3"); time.sleep(2); inside("large letters", 1080, 2400)
+def inside(what, w, h, dp):
+    """Nothing to touch is cut off: what a screen reader is told of a thing is only the part of it on the screen, so each must be as large as it is made (a card 46dp wide at least, the button 48dp tall)."""
+    t = settle(); cards = [c["box"] for c in t["cards"]]; b = t["take"]["box"]
+    cut = [c for c in cards if c[2] - c[0] < 44 * dp or c[3] - c[1] < 62 * dp or c[2] > w or c[3] > h] + ([b] if b[3] - b[1] < 46 * dp or b[2] - b[0] < 200 * dp or b[3] > h else [])
+    shot(what.replace(" ", "-")); check(not cut and len(cards) == len(kept()["mine"]), f"{what}: every card and the button are whole on the screen ({len(cards)} cards; cut: {cut[:3]})")
+sh("wm size 720x1280; wm density 320"); time.sleep(2); inside("a small phone", 720, 1280, 2.0)
+sh("wm size reset; wm density reset; settings put system accelerometer_rotation 0; settings put system user_rotation 1"); time.sleep(3); inside("on its side", 2400, 1080, 2.625)
+sh("settings put system user_rotation 0"); time.sleep(3); sh("settings put system font_scale 1.3"); time.sleep(2); inside("large letters", 1080, 2400, 2.625)
 sh("settings put system font_scale 1.0"); time.sleep(1)
 
 # The release build: the shrunk app deals a game and plays.

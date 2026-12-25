@@ -71,6 +71,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         sound = Sound(this)
         game = Game(kept.getString("game", "").orEmpty()); record = Record(kept.getString("record", "").orEmpty())
+        // (A game just dealt is written down at once, so that it is the same game if the app is closed before the first card.)
+        save()
         enableEdgeToEdge(SystemBarStyle.light(0, 0), SystemBarStyle.light(0, 0))
         setContent {
             var on by remember { mutableStateOf(kept.getBoolean("sound", true)) }
@@ -112,6 +114,8 @@ fun Table(game: Game, record: Record, sound: Sounds, soundOn: Boolean, setSound:
     var last by rememberSaveable { mutableStateOf(told) }
     /** Who laid the card on top of the pile, for the way it comes in. */
     var from by remember { mutableIntStateOf(NOBODY) }
+    /** How many cards were laid while the table was up: the card on top comes in when this goes up (and not when the pile is turned over into a new deck). */
+    var laid by remember { mutableIntStateOf(0) }
     val random = remember { Random(System.nanoTime()) }
     val measurer = rememberTextMeasurer()
     val art = Art(ImageBitmap.imageResource(R.drawable.back), listOf(ImageBitmap.imageResource(R.drawable.bear), ImageBitmap.imageResource(R.drawable.fox), ImageBitmap.imageResource(R.drawable.owl)))
@@ -128,21 +132,23 @@ fun Table(game: Game, record: Record, sound: Sounds, soundOn: Boolean, setSound:
         if (move.takes) { val n = game.take(); last = "$called: ${n}장 가져감"; sound.take() }
         else {
             if (!game.play(move.card, move.named)) return
-            from = who; last = "$called: ${name(move.card)}" + if (names(move.card) && !game.over) ", 다음 무늬 ${SUITS[game.wants]}" else ""
+            from = who; laid++; last = "$called: ${name(move.card)}" + if (names(move.card) && !game.over) ", 다음 무늬 ${SUITS[game.wants]}" else ""
             if (attack(move.card) > 0) sound.attack() else sound.card()
         }
         if (game.over) { record.note(game.winner); if (game.winner == ME) sound.won() else sound.lost() }
         save(); beat++
     }
+    /** Whether a touch on the table counts now: it is my turn and no panel lies over it. (A panel keeps fingers off the table, but a screen reader still reaches what shows beside it.) */
+    fun free() = sheet == "" && naming < 0 && !game.over && game.turn == ME
     fun fresh() { game.again(); last = ""; from = NOBODY; naming = -1; save(); beat++ }
 
     // The one across the table takes a moment over each card, and waits while a panel is open or the table is out of sight.
-    LaunchedEffect(beat, sheet, awake, frozen) {
-        if (frozen || !awake || sheet != "" || game.over || game.turn != THEM) return@LaunchedEffect
+    LaunchedEffect(beat, sheet, naming, awake, frozen) {
+        if (frozen || !awake || sheet != "" || naming >= 0 || game.over || game.turn != THEM) return@LaunchedEffect
         delay(950); act(choose(game, record.level, random))
     }
     val drop = remember { Animatable(1f) }
-    LaunchedEffect(game.pile.size, top) { if (!frozen && from != NOBODY) { drop.snapTo(0f); drop.animateTo(1f, tween(240)) } }
+    LaunchedEffect(laid) { if (!frozen && laid > 0) { drop.snapTo(0f); drop.animateTo(1f, tween(240)) } }
 
     BackHandler(sheet != "" || naming >= 0) { sheet = ""; naming = -1 }
     Box(Modifier.fillMaxSize().drawBehind { table() }) {
@@ -216,14 +222,14 @@ fun Table(game: Game, record: Record, sound: Sounds, soundOn: Boolean, setSound:
                 Text(now, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = INK, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             @Composable fun Mine() = Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Hand(mine, can, turn == ME && !over, measurer, cw) { card -> if (names(card) && mine.size > 1) naming = card else act(Move(card)) }
+                Hand(mine, can, turn == ME && !over, measurer, cw) { card -> if (free()) { if (names(card) && mine.size > 1) naming = card else act(Move(card)) } }
                 // (My last card is called out beside it, as theirs is beside their name.)
                 if (mine.size == 1 && !over) Box(Modifier.offset(x = cw / 2 + 34.dp).semantics { contentDescription = "내 카드 한 장 남음" }) { Badge("원카드") }
             }
             @Composable fun Take() {
                 val mayTake = turn == ME && !over; val must = mayTake && can.isEmpty()
                 Button(
-                    { act(TAKE) }, Modifier.padding(top = if (low) 4.dp else 10.dp).fillMaxWidth().heightIn(min = 48.dp), enabled = mayTake, shape = RoundedCornerShape(14.dp),
+                    { if (free()) act(TAKE) }, Modifier.padding(top = if (low) 4.dp else 10.dp).fillMaxWidth().heightIn(min = 48.dp), enabled = mayTake, shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = if (must) TEAL else PANEL, contentColor = if (must) CARD else INK, disabledContainerColor = PANEL.copy(alpha = .5f), disabledContentColor = INK.copy(alpha = .45f)),
                 ) { Text(if (mayTake) "${toTake}장 가져가기" else "카드 가져가기", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
             }
@@ -252,7 +258,7 @@ fun Table(game: Game, record: Record, sound: Sounds, soundOn: Boolean, setSound:
                     val have = mine.count { it != naming && suit(it) == s }
                     Column(
                         Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(CARD).border(1.dp, INK.copy(alpha = .2f), RoundedCornerShape(14.dp))
-                            .clickable(role = Role.Button) { val card = naming; naming = -1; act(Move(card, s)) }
+                            .clickable(role = Role.Button) { val card = naming; naming = -1; if (sheet == "" && !game.over && game.turn == ME) act(Move(card, s)) }
                             .semantics { contentDescription = "${SUITS[s]}, 내 손에 ${have}장" }.padding(vertical = 12.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {

@@ -101,7 +101,14 @@ class CoreTest {
         // Turned over the same way every time.
         val again = Game("1;5;$ME;3;1;0;$NOBODY;-1.-1;" + listOf(d, more + p, a, b).joinToString(";") { it.joinToString(".") }, 1); again.take(); assertEquals(s.log, again.log)
         // Once more round: the new deck is used up in its turn, and the pile is turned over again.
-        var rounds = 0; while (s.turned < 2 && !s.over) { assertTrue(rounds++ < 400); if (s.playable.isNotEmpty() && rounds % 3 != 0) s.play(s.playable.first(), if (names(s.playable.first())) 0 else ANY) else s.take(); assertEquals((0 until CARDS).toList(), s.all()) }
+        // (Both sides keep the game going for it: who holds few cards takes one, who holds more plays a card that attacks nobody.)
+        var rounds = 0
+        while (s.turned < 2 && !s.over) {
+            assertTrue(rounds++ < 2000); val hand = s.hands[s.turn].size; val fit = s.playable.firstOrNull { attack(it) == 0 }
+            if (fit != null && hand > 4) s.play(fit, if (names(fit)) 0 else ANY) else s.take()
+            assertEquals((0 until CARDS).toList(), s.all()); assertEquals("written down and read back after every move", s.log, Game(s.log, 1).log)
+        }
+        assertEquals("the pile was turned over a second time before the game ended (after $rounds moves: winner ${s.winner}, hands ${s.hands[ME].size} and ${s.hands[THEM].size}, deck ${s.deck.size}, pile ${s.pile.size})", 2, s.turned); assertFalse(s.over)
     }
 
     @Test fun `the last card wins, and a hand grown too large loses`() {
@@ -138,7 +145,7 @@ class CoreTest {
                 val m = choose(g, level, r); val who = g.turn; val held = g.hands[who].size
                 if (m.takes) { val n = g.toTake; assertEquals(n, g.take()); if (!g.over || g.winner != who) assertEquals(held + n, g.hands[who].size) }
                 else { assertTrue("level $level, game $seed: ${name(m.card)} does not fit", g.fits(m.card)); assertTrue(g.play(m.card, m.named)); assertEquals(held - 1, g.hands[who].size); if (names(m.card)) assertTrue(m.named in 0..3) else assertEquals(ANY, m.named) }
-                assertEquals((0 until CARDS).toList(), g.all()); if (!g.over) assertTrue("a hand of $LIMIT or more has lost", g.hands.all { it.size in 1 until LIMIT })
+                assertEquals((0 until CARDS).toList(), g.all()); assertEquals("level $level, game $seed: written down and read back as it is", g.log, Game(g.log, 1).log); if (!g.over) assertTrue("a hand of $LIMIT or more has lost", g.hands.all { it.size in 1 until LIMIT })
             }
             lengths.add(moves); if (g.hands[g.winner].isEmpty()) ends[0]++ else ends[1]++
         }
