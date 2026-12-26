@@ -197,8 +197,8 @@ if PART in ("", "play"):
         cut = [c for c in cards if c[2] - c[0] < 44 * dp or c[3] - c[1] < 62 * dp or c[2] > w or c[3] > h] + ([b] if b[3] - b[1] < 46 * dp or b[2] - b[0] < 200 * dp or b[3] > h else [])
         shot(what.replace(" ", "-")); check(not cut and len(cards) == len(kept()["mine"]), f"{what}: every card and the button are whole on the screen ({len(cards)} cards; cut: {cut[:3]})")
     sh("wm size 720x1280; wm density 320"); time.sleep(2); inside("a small phone", 720, 1280, 2.0)
-    sh("wm size reset; wm density reset; settings put system accelerometer_rotation 0; settings put system user_rotation 1"); time.sleep(3); inside("on its side", 2400, 1080, 2.625)
-    sh("settings put system user_rotation 0"); time.sleep(3); sh("settings put system font_scale 1.3"); time.sleep(2); inside("large letters", 1080, 2400, 2.625)
+    sh("wm size reset; wm density reset"); time.sleep(2); shell.turn(1); time.sleep(2); inside("on its side", 2400, 1080, 2.625)
+    shell.turn(0); time.sleep(2); sh("settings put system font_scale 1.3"); time.sleep(2); inside("large letters", 1080, 2400, 2.625)
     sh("settings put system font_scale 1.0"); time.sleep(1)
     # (Only this app's crashes: another app of the emulator may well have crashed meanwhile.)
     crashes = adb("logcat", "-b", "crash", "-d"); bad = [l for l in crashes.splitlines() if "com.jeiel85.wonkadeu" in l]
