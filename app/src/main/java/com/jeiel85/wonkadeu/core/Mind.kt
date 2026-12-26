@@ -62,5 +62,7 @@ class Record(saved: String = "") {
         }
     }
     fun note(winner: Int) { if (winner == ME) won[level - 1] = (won[level - 1] + 1).coerceAtMost(999_999) else if (winner == THEM) lost[level - 1] = (lost[level - 1] + 1).coerceAtMost(999_999) }
+    /** Forgets every game played; who sits across stays. */
+    fun wipe() { won.fill(0); lost.fill(0) }
     val log get() = "1;$level;${won.joinToString(".")};${lost.joinToString(".")}"
 }

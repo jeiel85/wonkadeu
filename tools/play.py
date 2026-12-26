@@ -1,13 +1,17 @@
 """Plays One Card by touch on a 1080x2400 phone emulator and keeps screenshots.
 
-python tools/play.py <debug apk> <re-signed release apk> <output folder>
+python tools/play.py <debug apk> <re-signed release apk> <output folder> [play | shell]
+Two parts that do not need each other (CI runs them side by side): "play" is the table itself; "shell" is what is around it (see tools/shell.py): the title and its pages, the pause, the ads, the release build. Without a part named, both.
 Everything is read from what the screen tells a screen reader ("내 카드: 하트 7, 낼 수 있음", "바닥 하트 5, 낼 무늬 하트", "상대 곰, 카드 7장, 0승 0패")
 and, in the debug build, from the app's own save. The one across the table takes about a second over each card, so the script waits for its own turn.
+This part opens the table at once, without ads (--ez play true --ez ads false).
 """
 import re, subprocess, sys, time
 from pathlib import Path
 
-DEBUG, RELEASE, OUT = sys.argv[1], sys.argv[2], Path(sys.argv[3])
+sys.path.insert(0, str(Path(__file__).parent)); import shell
+
+DEBUG, RELEASE, OUT = sys.argv[1], sys.argv[2], Path(sys.argv[3]); PART = sys.argv[4] if len(sys.argv) > 4 else ""
 PKG = "com.jeiel85.wonkadeu.debug"
 OUT.mkdir(parents=True, exist_ok=True)
 SUITS = ["스페이드", "하트", "다이아몬드", "클로버"]; RANKS = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"]
@@ -88,12 +92,12 @@ def kept():
     return {"turn": int(p[2]), "pending": int(p[3]), "wants": int(p[4]), "winner": int(p[6]), "deck": cards[0], "pile": cards[1], "mine": cards[2], "theirs": cards[3], "raw": m[1],
             "level": int(rec[1]), "won": [int(v) for v in rec[2].split(".")], "lost": [int(v) for v in rec[3].split(".")]}
 def home(): sh("input keyevent 3"); time.sleep(1)
-def front(): sh(f"am start -W -n {PKG}/com.jeiel85.wonkadeu.ui.MainActivity"); time.sleep(1)
+def front(): sh(f"am start -W -n {PKG}/com.jeiel85.wonkadeu.ui.MainActivity --ez play true --ez ads false"); time.sleep(1)
 def start(fresh=False):
     """Opens the table: as it was left, or `fresh` with nothing written down at all (the debug build only). Gives the table as it came up."""
     home(); sh(f"am force-stop {PKG}")
     if fresh: subprocess.run(["adb", "shell", f"run-as {PKG} sh -c 'rm -f shared_prefs/play.xml'"], check=True)
-    sh(f"am start -W -n {PKG}/com.jeiel85.wonkadeu.ui.MainActivity"); began = time.time(); t = table()
+    sh(f"am start -W -n {PKG}/com.jeiel85.wonkadeu.ui.MainActivity --ez play true --ez ads false"); began = time.time(); t = table()
     while not t:
         if time.time() - began > 40: check(False, "the table came up")
         time.sleep(1); t = table()
@@ -127,85 +131,87 @@ def game(most=400, until=None):
     while not t["over"] and moves < most and not (until and until(t)): move(t); moves += 1; t = settle()
     return t, moves
 
-adb("install", "-r", DEBUG)
-t = start(fresh=True); shot("1-new"); k = kept()
-check(k is not None and sorted(k["deck"] + k["pile"] + k["mine"] + k["theirs"]) == list(range(54)), "a new game has every card once")
-check(len(k["mine"]) == 7 and k["winner"] == -1 and t["them"] == "곰" and (t["won"], t["lost"]) == (0, 0), f"seven cards in my hand, the bear across, nothing won or lost: {t['them']} {len(k['mine'])}")
-t = settle(); check(len(t["cards"]) == len(kept()["mine"]) and sorted(number(c["name"]) for c in t["cards"]) == sorted(kept()["mine"]), "the screen shows the hand that is written down")
+if PART in ("", "play"):
+    adb("install", "-r", DEBUG)
+    t = start(fresh=True); shot("1-new"); k = kept()
+    check(k is not None and sorted(k["deck"] + k["pile"] + k["mine"] + k["theirs"]) == list(range(54)), "a new game has every card once")
+    check(len(k["mine"]) == 7 and k["winner"] == -1 and t["them"] == "곰" and (t["won"], t["lost"]) == (0, 0), f"seven cards in my hand, the bear across, nothing won or lost: {t['them']} {len(k['mine'])}")
+    t = settle(); check(len(t["cards"]) == len(kept()["mine"]) and sorted(number(c["name"]) for c in t["cards"]) == sorted(kept()["mine"]), "the screen shows the hand that is written down")
 
-# A card that does not fit cannot be played: nothing changes.
-no = next((c for c in t["cards"] if not c["ok"]), None)
-if no: before = kept()["raw"]; tap(no["at"], .8); check(kept()["raw"] == before, f"{no['name']} does not fit and stays in the hand")
-# The cards that the screen calls playable are the ones the rules allow on this pile.
-k = kept(); top = k["pile"][-1]
-def fits(card):
-    joker = card >= 52; attack = lambda c: 7 if c == 53 else 5 if c == 52 else 3 if c % 13 == 0 else 2 if c % 13 == 1 else 0
-    if k["pending"]: return attack(card) >= attack(top) and (joker or (top < 52 and (card % 13 == top % 13 or card // 13 == top // 13)))
-    return joker or k["wants"] == -1 or card // 13 == k["wants"] or (top < 52 and card % 13 == top % 13)
-check(sorted(number(c["name"]) for c in t["cards"] if c["ok"]) == sorted(c for c in k["mine"] if fits(c)), f"the cards that stand up are the ones that fit: {[c['name'] for c in t['cards'] if c['ok']]} on {t['top']}")
+    # A card that does not fit cannot be played: nothing changes.
+    no = next((c for c in t["cards"] if not c["ok"]), None)
+    if no: before = kept()["raw"]; tap(no["at"], .8); check(kept()["raw"] == before, f"{no['name']} does not fit and stays in the hand")
+    # The cards that the screen calls playable are the ones the rules allow on this pile.
+    k = kept(); top = k["pile"][-1]
+    def fits(card):
+        joker = card >= 52; attack = lambda c: 7 if c == 53 else 5 if c == 52 else 3 if c % 13 == 0 else 2 if c % 13 == 1 else 0
+        if k["pending"]: return attack(card) >= attack(top) and (joker or (top < 52 and (card % 13 == top % 13 or card // 13 == top // 13)))
+        return joker or k["wants"] == -1 or card // 13 == k["wants"] or (top < 52 and card % 13 == top % 13)
+    check(sorted(number(c["name"]) for c in t["cards"] if c["ok"]) == sorted(c for c in k["mine"] if fits(c)), f"the cards that stand up are the ones that fit: {[c['name'] for c in t['cards'] if c['ok']]} on {t['top']}")
 
-# A few moves, then the game is left and comes back as it was.
-for _ in range(3):
-    if not t["over"]: move(t); t = settle()
-shot("2-playing"); k = kept()
-if not t["over"]:
-    t2 = start(); k2 = kept(); check(k2["mine"] == k["mine"] and k2["pile"] == k["pile"] and sorted(number(c["name"]) for c in t2["cards"]) == sorted(k["mine"]), "left and opened again, the table is as it was")
-    # Rules open and back closes them.
-    tap(find("놀이 방법")); check(lambda: named("손에 든 카드를 먼저", starts=True), "the rules open"); shot("3-rules")
-    sh("input keyevent 4"); check(lambda: not named("손에 든 카드를 먼저", starts=True) and table() is not None, "back closes the rules")
-    # The one across waits while the rules are open: a card is taken (the turn passes) and the rules are opened in the same breath.
-    # (If the emulator is too slow for that and the other has already moved, this is said and not counted as a failure.)
-    t = settle()
+    # A few moves, then the game is left and comes back as it was.
+    for _ in range(3):
+        if not t["over"]: move(t); t = settle()
+    shot("2-playing"); k = kept()
     if not t["over"]:
-        rules = find("놀이 방법", t["xml"]); sh(f"input tap {int(t['take']['at'][0])} {int(t['take']['at'][1])}; input tap {int(rules[0])} {int(rules[1])}")
-        check(lambda: named("손에 든 카드를 먼저", starts=True), "the rules open right after a move"); k = kept()
-        if k["turn"] == 1 and k["winner"] == -1:
-            time.sleep(3); check(kept()["raw"] == k["raw"], "the one across waits while the rules are open")
-            sh("input keyevent 4"); check(lambda: kept()["raw"] != k["raw"], "and moves once they are closed")
-        else: print("skipped: the one across had moved before the rules were open", flush=True); sh("input keyevent 4"); time.sleep(.5)
+        t2 = start(); k2 = kept(); check(k2["mine"] == k["mine"] and k2["pile"] == k["pile"] and sorted(number(c["name"]) for c in t2["cards"]) == sorted(k["mine"]), "left and opened again, the table is as it was")
+        # The one across waits while the game is stopped: a card is taken (the turn passes) and the game is stopped in the same breath.
+        # (If the emulator is too slow for that and the other has already moved, this is said and not counted as a failure.)
+        t = settle()
+        if not t["over"]:
+            stop = find("잠깐 멈춤", t["xml"]); sh(f"input tap {int(t['take']['at'][0])} {int(t['take']['at'][1])}; input tap {int(stop[0])} {int(stop[1])}")
+            check(lambda: named("계속하기"), "stopped right after a move"); k = kept()
+            if k["turn"] == 1 and k["winner"] == -1:
+                time.sleep(3); check(kept()["raw"] == k["raw"], "the one across waits while the game is stopped")
+                tap(find("계속하기")); check(lambda: kept()["raw"] != k["raw"], "and moves once it goes on")
+            else: print("skipped: the one across had moved before the game was stopped", flush=True); sh("input keyevent 4"); time.sleep(.5)
 
-# A whole game against the bear.
-t, moves = game(); shot("4-over"); k = kept()
-check(t["over"] is not None and k["winner"] in (0, 1), f"the game comes to an end after {moves} moves of mine: {t['over']}")
-check((t["over"] == "이겼어요") == (k["winner"] == 0) and (not k[("mine", "theirs")[k["winner"]]] or len(k[("theirs", "mine")[k["winner"]]]) >= 16), "who won is who is out of cards, or whose opponent holds sixteen")
-check(k["won"][0] + k["lost"][0] == 1 and k["won"][0] == (1 if k["winner"] == 0 else 0), f"the game is counted once: {k['won']} {k['lost']}")
-check(named(f"곰 상대로 {k['won'][0]}승 {k['lost'][0]}패"), "and the panel says so")
-start(); check(lambda: (table() or {}).get("over") == t["over"] and kept()["won"] == k["won"] and kept()["lost"] == k["lost"], "opened again, the game is still over and is not counted twice")
-tap(find("한 판 더")); check(lambda: (k2 := kept()) and k2["winner"] == -1 and len(k2["mine"]) == 7 and sorted(k2["deck"] + k2["pile"] + k2["mine"] + k2["theirs"]) == list(range(54)), "another game deals anew")
-check(kept()["raw"].split(";")[8:] != k["raw"].split(";")[8:], "with other cards")
+    # A whole game against the bear.
+    t, moves = game(); shot("4-over"); k = kept()
+    check(t["over"] is not None and k["winner"] in (0, 1), f"the game comes to an end after {moves} moves of mine: {t['over']}")
+    check((t["over"] == "이겼어요") == (k["winner"] == 0) and (not k[("mine", "theirs")[k["winner"]]] or len(k[("theirs", "mine")[k["winner"]]]) >= 16), "who won is who is out of cards, or whose opponent holds sixteen")
+    check(k["won"][0] + k["lost"][0] == 1 and k["won"][0] == (1 if k["winner"] == 0 else 0), f"the game is counted once: {k['won']} {k['lost']}")
+    check(named(f"곰 상대로 {k['won'][0]}승 {k['lost'][0]}패"), "and the panel says so")
+    start(); check(lambda: (table() or {}).get("over") == t["over"] and kept()["won"] == k["won"] and kept()["lost"] == k["lost"], "opened again, the game is still over and is not counted twice")
+    tap(find("한 판 더")); check(lambda: (k2 := kept()) and k2["winner"] == -1 and len(k2["mine"]) == 7 and sorted(k2["deck"] + k2["pile"] + k2["mine"] + k2["theirs"]) == list(range(54)), "another game deals anew")
+    check(kept()["raw"].split(";")[8:] != k["raw"].split(";")[8:], "with other cards")
 
-# Another one across the table: the game begun is dropped and not counted.
-t = settle(); tap(t["who"]); check(lambda: named("여우", starts=True) and named("부엉이", starts=True), "the three to play against are listed"); shot("5-who")
-tap(find("여우", starts=True)); check(lambda: (table() or {}).get("them") == "여우" and kept()["level"] == 2, "the fox sits across now")
-k2 = kept(); check(k2["won"] == k["won"] and k2["lost"] == k["lost"] and len(k2["mine"]) == 7, "the dropped game is not counted, and a new one is dealt")
-# A game against the fox, playing 7s whenever they fit, so that suits are named.
-t = settle(); done = 0
-while not t["over"] and done < 400: move(t, sevens=True); done += 1; t = settle()
-k = kept(); shot("6-fox"); check(t["over"] is not None and k["won"][1] + k["lost"][1] == 1 and k["won"][0] + k["lost"][0] == 1, f"a game against the fox is counted for the fox: {k['won']} {k['lost']}")
-tap(find("상대 바꾸기")); check(lambda: named("부엉이", starts=True), "the opponents can be changed from the end of a game")
-tap(find("부엉이", starts=True)); check(lambda: (table() or {}).get("them") == "부엉이" and kept()["level"] == 3 and kept()["winner"] == -1, "the owl sits across, with a new game")
+    # Another one across the table is asked on the title: the game begun is dropped and not counted.
+    def ask(who, level):
+        """Goes to the title and begins a game with another of the three."""
+        x = screen()
+        if not named("처음 화면으로", x): tap(find("잠깐 멈춤", x)); check(lambda: named("처음 화면으로"), "the way to the title")
+        tap(find("처음 화면으로")); check(lambda: named(who, starts=True) and named("설정"), "the title, with the three to play against"); time.sleep(.6); tap(find(who, starts=True), .8); shot("5-ask-" + str(level))
+        tap(find("게임 시작")); check(lambda: (table() or {}).get("them") == who and kept()["level"] == level and kept()["winner"] == -1 and len(kept()["mine"]) >= 7, f"{who} sits across now, with a new game")
+    move(settle()); settle(); k = kept(); ask("여우", 2); k2 = kept(); check(k2["won"] == k["won"] and k2["lost"] == k["lost"], "the dropped game is not counted")
+    # A game against the fox, playing 7s whenever they fit, so that suits are named.
+    t = settle(); done = 0
+    while not t["over"] and done < 400: move(t, sevens=True); done += 1; t = settle()
+    k = kept(); shot("6-fox"); check(t["over"] is not None and k["won"][1] + k["lost"][1] == 1 and k["won"][0] + k["lost"][0] == 1, f"a game against the fox is counted for the fox: {k['won']} {k['lost']}")
+    ask("부엉이", 3)
 
-# Sound off stays off.
-tap(find("소리 끄기")); check(lambda: named("소리 켜기"), "the sound can be turned off")
-start(); check(named("소리 켜기") and (table() or {}).get("them") == "부엉이", "and stays off, with the owl still across"); tap(find("소리 켜기"))
+    # Other shapes of screen: everything to touch stays on the screen.
+    def inside(what, w, h, dp):
+        """Nothing to touch is cut off: what a screen reader is told of a thing is only the part of it on the screen, so each must be as large as it is made (a card 46dp wide at least, the button 48dp tall)."""
+        t = settle(); cards = [c["box"] for c in t["cards"]]; b = t["take"]["box"]
+        cut = [c for c in cards if c[2] - c[0] < 44 * dp or c[3] - c[1] < 62 * dp or c[2] > w or c[3] > h] + ([b] if b[3] - b[1] < 46 * dp or b[2] - b[0] < 200 * dp or b[3] > h else [])
+        shot(what.replace(" ", "-")); check(not cut and len(cards) == len(kept()["mine"]), f"{what}: every card and the button are whole on the screen ({len(cards)} cards; cut: {cut[:3]})")
+    sh("wm size 720x1280; wm density 320"); time.sleep(2); inside("a small phone", 720, 1280, 2.0)
+    sh("wm size reset; wm density reset; settings put system accelerometer_rotation 0; settings put system user_rotation 1"); time.sleep(3); inside("on its side", 2400, 1080, 2.625)
+    sh("settings put system user_rotation 0"); time.sleep(3); sh("settings put system font_scale 1.3"); time.sleep(2); inside("large letters", 1080, 2400, 2.625)
+    sh("settings put system font_scale 1.0"); time.sleep(1)
+    # (Only this app's crashes: another app of the emulator may well have crashed meanwhile.)
+    crashes = adb("logcat", "-b", "crash", "-d"); bad = [l for l in crashes.splitlines() if "com.jeiel85.wonkadeu" in l]
+    check(not bad, f"nothing crashed: {bad[:3]}")
 
-# Other shapes of screen: everything to touch stays on the screen.
-def inside(what, w, h, dp):
-    """Nothing to touch is cut off: what a screen reader is told of a thing is only the part of it on the screen, so each must be as large as it is made (a card 46dp wide at least, the button 48dp tall)."""
-    t = settle(); cards = [c["box"] for c in t["cards"]]; b = t["take"]["box"]
-    cut = [c for c in cards if c[2] - c[0] < 44 * dp or c[3] - c[1] < 62 * dp or c[2] > w or c[3] > h] + ([b] if b[3] - b[1] < 46 * dp or b[2] - b[0] < 200 * dp or b[3] > h else [])
-    shot(what.replace(" ", "-")); check(not cut and len(cards) == len(kept()["mine"]), f"{what}: every card and the button are whole on the screen ({len(cards)} cards; cut: {cut[:3]})")
-sh("wm size 720x1280; wm density 320"); time.sleep(2); inside("a small phone", 720, 1280, 2.0)
-sh("wm size reset; wm density reset; settings put system accelerometer_rotation 0; settings put system user_rotation 1"); time.sleep(3); inside("on its side", 2400, 1080, 2.625)
-sh("settings put system user_rotation 0"); time.sleep(3); sh("settings put system font_scale 1.3"); time.sleep(2); inside("large letters", 1080, 2400, 2.625)
-sh("settings put system font_scale 1.0"); time.sleep(1)
-
-# The release build: the shrunk app deals a game and plays.
-adb("uninstall", PKG); adb("install", "-r", RELEASE); PKG = "com.jeiel85.wonkadeu"
-t = start(); check(t["them"] == "곰" and (t["won"], t["lost"]) == (0, 0), "the release build opens on a new table")
-t = settle(); n = 0
-while not t["over"] and n < 6: move(t); n += 1; t = settle()
-shot("9-release"); check(n > 0 and table() is not None, f"the release build plays: {n} moves of mine")
-log = adb("logcat", "-d", "-t", "4000"); bad = [l for l in log.splitlines() if "FATAL EXCEPTION" in l or ("AndroidRuntime" in l and "wonkadeu" in l)]
-check(not bad, f"nothing crashed: {bad[:3]}")
+if PART in ("", "shell"):
+    def begin(): move(settle())
+    def finish(): t, n = game(); check(t["over"] is not None, f"the game comes to an end after {n} moves of mine")
+    def released():
+        global PKG
+        PKG = "com.jeiel85.wonkadeu"; t = settle(); n = 0
+        while not t["over"] and n < 5: move(t); n += 1; t = settle()
+        check(n > 0, f"the release build plays: {n} moves of mine")
+    shell.run(shell.Game(tag="wonkadeu", name="원카드", out=OUT, debug=DEBUG, release=RELEASE, how=["손에 든 카드를 먼저", "공격 카드"], rules="손에 든 카드를 먼저", begin=begin, finish=finish, again="한 판 더", counts=False,
+                         playing=lambda xml: table(xml) is not None, released=released))
 print("all good", flush=True)

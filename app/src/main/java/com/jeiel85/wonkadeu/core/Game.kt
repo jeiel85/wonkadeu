@@ -52,6 +52,8 @@ class Game(saved: String = "", seed: Int = Random.nextInt(1, 1_000_000)) {
     val lacks = intArrayOf(ANY, ANY)
     val top get() = pile.last()
     val over get() = winner != NOBODY
+    /** Whether something was played since the cards were dealt, and the game is not over: such a one can be gone on with. */
+    val under get() = !over && (pile.size > 1 || turned > 0 || hands.any { it.size != HAND })
 
     init { if (!read(saved)) deal() }
 

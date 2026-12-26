@@ -28,6 +28,8 @@ import kotlin.math.sin
 /** The wooden table and its darker edge, the letters, the face of a card, and the panels that lie over the table. */
 val TABLE = Color(0xFFD6AE7B)
 val EDGE = Color(0xFFB98A55)
+/** The wall behind the three of the title. */
+val WALL = Color(0xFF0F3F3D)
 val INK = Color(0xFF3A2618)
 val CARD = Color(0xFFFFFCF3)
 val PANEL = Color(0xFFFFF7E8)

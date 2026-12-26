@@ -174,4 +174,25 @@ class CoreTest {
         assertEquals("1;3;2.0.0;1.0.1", r.log); val back = Record(r.log); assertEquals(r.log, back.log); assertEquals(3, back.level); assertEquals(2, back.won[0]); assertEquals(1, back.lost[2])
         for (bad in listOf("", "x", "2;1;0.0.0;0.0.0", "1;4;0.0.0;0.0.0", "1;0;0.0.0;0.0.0", "1;1;0.0;0.0.0", "1;1;0.0.0;0.0.-1", "1;1;0.x.0;0.0.0", "1;1;0.0.0;0.0.0;1")) assertEquals(bad, "1;1;0.0.0;0.0.0", Record(bad).log)
     }
+
+    @Test fun `a full-screen ad comes only after two games, and not again for a while`() {
+        val b = Breaks(first = 2, apart = 150)
+        assertFalse("not when the game is opened", b.due(0)); b.finished(); assertFalse("not after the first game", b.due(60))
+        b.finished(); assertTrue("after the second", b.due(120)); assertTrue("asking does not use it up", b.due(121))
+        b.shown(121); assertFalse(b.due(122)); b.finished(); assertFalse("not sooner than two and a half minutes after the last", b.due(270)); assertTrue(b.due(271))
+        b.shown(271); assertFalse(b.due(300)); assertTrue(b.due(500))
+        assertTrue("games count, not asking", Breaks(1, 0).also { it.finished() }.due(0)); assertFalse(Breaks(1, 0).due(999))
+    }
+
+    @Test fun `the record can be wiped, and who sits across stays`() {
+        val r = Record("1;3;5.2.1;4.6.3"); r.wipe(); assertEquals("1;3;0.0.0;0.0.0", r.log); r.note(ME); assertEquals("1;3;0.0.1;0.0.0", r.log)
+    }
+
+    @Test fun `a game can be gone on with once something was played, until it is over`() {
+        for (seed in 1..40) {
+            val g = Game(seed = seed); assertFalse("just dealt", g.under); val r = Random(seed)
+            var moves = 0; while (!g.over && moves++ < 3000) { choose(g, 2, r).let { if (it.takes) g.take() else g.play(it.card, it.named) }; assertEquals("seed $seed, move $moves", !g.over, g.under); assertEquals(g.under, Game(g.log, 1).under) }
+            g.again(); assertFalse("dealt anew", g.under)
+        }
+    }
 }

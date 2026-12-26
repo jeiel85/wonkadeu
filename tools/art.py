@@ -26,6 +26,12 @@ def cut(name, longest, square=False):
     print(f"{name}: ground #{int(ground[0]):02X}{int(ground[1]):02X}{int(ground[2]):02X}, {im.size}, {out.stat().st_size // 1024} KB"); return im
 
 made = [cut("back", 420), cut("bear", 300), cut("fox", 300), cut("owl", 300)]
+
+# The title: the wall goes on upwards (with the lamp's cord) and the table towards us, so that one picture does for screens of every length. LONG tells the app where the drawn part begins.
+LONG = 640
+room = np.asarray(Image.open(ART / "title.png").convert("RGB")).astype(np.float32)
+over = np.repeat(room[:12].mean(axis=0, keepdims=True), LONG, axis=0); under = room[::-1][:LONG]
+long = Image.fromarray(np.concatenate([over, room, under]).clip(0, 255).astype(np.uint8)).resize((820, round((1536 + 2 * LONG) * 820 / 1024)), Image.LANCZOS); out = RES / "title.webp"; long.save(out, "WEBP", quality=80, method=6); print("title:", long.size, out.stat().st_size // 1024, "KB")
 if "--preview" in sys.argv:
     # Laid on the app's ground and on a light one, to see the cut edges.
     sheet = Image.new("RGB", (1300, 900), "#2F6B4F"); sheet.paste(Image.new("RGB", (1300, 450), "#F1E7D2"), (0, 450))

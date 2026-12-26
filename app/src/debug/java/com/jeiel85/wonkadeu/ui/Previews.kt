@@ -1,18 +1,30 @@
 package com.jeiel85.wonkadeu.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.jeiel85.wonkadeu.core.*
+import com.jeiel85.wonkadeu.shop.*
 
 /** The screens as pictures, for looking at them without a device: `android preview render` draws each of these. Nothing sounds and nobody moves in any of them. */
+private object Mute : Sounds { override fun card() {}; override fun take() {}; override fun attack() {}; override fun won() {}; override fun lost() {} }
+
 @Composable
 private fun Screen(game: () -> Game, record: String = "1;1;0.0.0;0.0.0", open: String = "", told: String = "") {
-    val sound = remember { object : Sounds { override fun card() {}; override fun take() {}; override fun attack() {}; override fun won() {}; override fun lost() {} } }
     MaterialTheme(lightColorScheme(primary = TEAL, onPrimary = CARD, surface = PANEL, onSurface = INK)) {
-        Table(remember { game() }, remember { Record(record) }, sound, true, {}, {}, open = open, told = told, frozen = true)
+        Table(remember { game() }, remember { Record(record) }, Mute, true, {}, {}, open = open, told = told, leave = {}, frozen = true)
     }
 }
 
@@ -27,19 +39,47 @@ private fun at(pile: String, mine: String, theirs: String, turn: Int = ME, pendi
 /** Six cards for the one across the table that none of the hands below holds. */
 private const val SEVEN = "D3 D8 DQ S6 C9 CJ"
 
-@Preview(name = "first", widthDp = 360, heightDp = 760) @Composable private fun First() = Screen({ at("H5", "S3 S9 H2 H9 D7 C5 CK", SEVEN + " C8") })
+@Preview(widthDp = 360, heightDp = 760) @Composable fun First() = Screen({ at("H5", "S3 S9 H2 H9 D7 C5 CK", SEVEN + " C8") })
 // Under attack with a way out: the one across laid the black joker, and the colour joker is in my hand.
-@Preview(name = "attack", widthDp = 360, heightDp = 760) @Composable private fun Attack() = Screen({ at("H5 H2 S2 JB", "S9 HA H9 D7 C5 JC", SEVEN, pending = 9, wants = ANY, out = 6) }, "1;2;3.1.0;1.2.0", told = "여우: 검은 조커")
+@Preview(widthDp = 360, heightDp = 760) @Composable fun Attack() = Screen({ at("H5 H2 S2 JB", "S9 HA H9 D7 C5 JC", SEVEN, pending = 9, wants = ANY, out = 6) }, "1;2;3.1.0;1.2.0", told = "여우: 검은 조커")
 // Under attack with none.
-@Preview(name = "noway", widthDp = 360, heightDp = 760) @Composable private fun NoWay() = Screen({ at("H5 HA", "S9 H9 D7 C5 CK", SEVEN, pending = 3, out = 4) }, told = "곰: 하트 A")
+@Preview(widthDp = 360, heightDp = 760) @Composable fun NoWay() = Screen({ at("H5 HA", "S9 H9 D7 C5 CK", SEVEN, pending = 3, out = 4) }, told = "곰: 하트 A")
 // A 7 named another suit; many cards in my hand, one in theirs.
-@Preview(name = "named", widthDp = 360, heightDp = 760) @Composable private fun Named() = Screen({ at("H5 H7", "S3 S9 SJ H2 H9 HK D4 D7 D10 C5 C6 CK JB", "D9", wants = 3, out = 12) }, "1;3;5.2.1;4.6.3", told = "부엉이: 하트 7, 다음 무늬 클로버")
-@Preview(name = "theirs", widthDp = 360, heightDp = 760) @Composable private fun Theirs() = Screen({ at("H5 S5", "S9", SEVEN + " C8 H3 HJ", THEM, out = 9) }, told = "나: 스페이드 5")
-@Preview(name = "joker", widthDp = 360, heightDp = 760) @Composable private fun Joker() = Screen({ at("H5 JC", "S9 H9 D7", SEVEN + " C8 H3 HJ SA", wants = ANY, out = 20) }, told = "곰: 7장 가져감")
-@Preview(name = "suit", widthDp = 360, heightDp = 760) @Composable private fun Suit() = Screen({ at("H5 D5", "S3 S9 H2 H9 D7 C5 CK", SEVEN) }, open = "suit")
-@Preview(name = "won", widthDp = 360, heightDp = 760) @Composable private fun Won() = Screen({ at("H5 H9", "", SEVEN, winner = ME, out = 15) }, "1;2;4.3.0;2.5.0", told = "나: 하트 9")
-@Preview(name = "lost", widthDp = 360, heightDp = 760) @Composable private fun Lost() = Screen({ at("H5 SA", "S3 S9 SJ H2 H9 HK D4 D7 D10 C5 C6 CK C2 C3 C4 C7", SEVEN, winner = THEM, out = 10) }, "1;3;5.2.1;4.6.3", told = "나: 3장 가져감")
-@Preview(name = "who", widthDp = 360, heightDp = 760) @Composable private fun Who() = Screen({ at("H5", "S3 S9 H2 H9 D7 C5 CK", SEVEN + " C8") }, "1;2;12.3.0;4.6.1", open = "who")
-@Preview(name = "rules", widthDp = 360, heightDp = 760) @Composable private fun Rules() = Screen({ at("H5", "S3 S9 H2 H9 D7 C5 CK", SEVEN + " C8") }, open = "rules")
-@Preview(name = "wide", widthDp = 800, heightDp = 380) @Composable private fun Wide() = Screen({ at("H5 H7", "S3 S9 SJ H2 H9 HK D4 D7 D10 C5 C6 CK JB", "D9", wants = 3, out = 12) }, "1;3;5.2.1;4.6.3", told = "부엉이: 하트 7, 다음 무늬 클로버")
-@Preview(name = "small", widthDp = 320, heightDp = 480) @Composable private fun Small() = Screen({ at("H5 HA", "S3 S9 SJ H2 H9 HK D4 D7 D10 C5 C6", SEVEN, pending = 3, out = 4) }, told = "곰: 하트 A")
+@Preview(widthDp = 360, heightDp = 760) @Composable fun Named() = Screen({ at("H5 H7", "S3 S9 SJ H2 H9 HK D4 D7 D10 C5 C6 CK JB", "D9", wants = 3, out = 12) }, "1;3;5.2.1;4.6.3", told = "부엉이: 하트 7, 다음 무늬 클로버")
+@Preview(widthDp = 360, heightDp = 760) @Composable fun Theirs() = Screen({ at("H5 S5", "S9", SEVEN + " C8 H3 HJ", THEM, out = 9) }, told = "나: 스페이드 5")
+@Preview(widthDp = 360, heightDp = 760) @Composable fun Joker() = Screen({ at("H5 JC", "S9 H9 D7", SEVEN + " C8 H3 HJ SA", wants = ANY, out = 20) }, told = "곰: 7장 가져감")
+@Preview(widthDp = 360, heightDp = 760) @Composable fun Suit() = Screen({ at("H5 D5", "S3 S9 H2 H9 D7 C5 CK", SEVEN) }, open = "suit")
+@Preview(widthDp = 360, heightDp = 760) @Composable fun Won() = Screen({ at("H5 H9", "", SEVEN, winner = ME, out = 15) }, "1;2;4.3.0;2.5.0", told = "나: 하트 9")
+@Preview(widthDp = 360, heightDp = 760) @Composable fun Lost() = Screen({ at("H5 SA", "S3 S9 SJ H2 H9 HK D4 D7 D10 C5 C6 CK C2 C3 C4 C7", SEVEN, winner = THEM, out = 10) }, "1;3;5.2.1;4.6.3", told = "나: 3장 가져감")
+@Preview(widthDp = 360, heightDp = 760) @Composable fun Paused() = Screen({ at("H5", "S3 S9 H2 H9 D7 C5 CK", SEVEN + " C8") }, open = "pause")
+@Preview(widthDp = 360, heightDp = 760) @Composable fun Rules() = Screen({ at("H5", "S3 S9 H2 H9 D7 C5 CK", SEVEN + " C8") }, open = "rules")
+@Preview(widthDp = 800, heightDp = 380) @Composable fun Wide() = Screen({ at("H5 H7", "S3 S9 SJ H2 H9 HK D4 D7 D10 C5 C6 CK JB", "D9", wants = 3, out = 12) }, "1;3;5.2.1;4.6.3", told = "부엉이: 하트 7, 다음 무늬 클로버")
+@Preview(widthDp = 320, heightDp = 480) @Composable fun Small() = Screen({ at("H5 HA", "S3 S9 SJ H2 H9 HK D4 D7 D10 C5 C6", SEVEN, pending = 3, out = 4) }, told = "곰: 하트 A")
+
+/** The screens around the table. A shop that says what it is told to, and no ads: neither can be had where the pictures are drawn. */
+@Composable
+private fun Shell(first: Screen = Screen.Title, page: String = "", record: String = "1;2;12.3.0;4.6.1", offer: Offer = Offer.Closed(Why.NotOnSale), going: Boolean = false, ads: Ads = NoAds) {
+    val shop = remember { object : Shop { override val offer = offer; override fun buy(activity: android.app.Activity) {}; override fun ask() {} } }
+    MaterialTheme(lightColorScheme(primary = TEAL, onPrimary = CARD, surface = PANEL, onSurface = INK)) {
+        App(remember { if (going) at("H5 S5", "S9", SEVEN) else at("H5", "S3 S9 H2 H9 D7 C5 CK", SEVEN + " C8") }, remember { Record(record) }, Mute, remember { Taste(true, true) { _, _ -> } }, shop, ads, {}, {}, "0.2.0", first = first, page = page, frozen = true)
+    }
+}
+/** A band where the ad would be, drawn grey. */
+private object Band : Ads {
+    override val on = true
+    @Composable override fun Banner(modifier: Modifier) = Box(modifier.fillMaxWidth().height(58.dp).background(Color(0x66000000)), contentAlignment = Alignment.Center) { Text("광고 자리", color = Color.White, fontSize = 13.sp) }
+    override fun finished() {}
+    override fun between(then: () -> Unit) = then()
+}
+@Preview(widthDp = 411, heightDp = 914) @Composable fun Mark() = Shell(Screen.Logo)
+@Preview(widthDp = 411, heightDp = 914) @Composable fun Menu() = Shell(record = "1;1;0.0.0;0.0.0")
+@Preview(widthDp = 411, heightDp = 914) @Composable fun MenuGoing() = Shell(going = true, ads = Band)
+@Preview(widthDp = 411, heightDp = 914) @Composable fun HowTo() = Shell(page = "how")
+@Preview(widthDp = 411, heightDp = 914) @Composable fun Setting() = Shell(page = "settings")
+@Preview(widthDp = 411, heightDp = 914) @Composable fun SettingSale() = Shell(page = "settings", record = "", offer = Offer.Open("₩2,500"))
+@Preview(widthDp = 411, heightDp = 914) @Composable fun SettingOwned() = Shell(page = "settings", offer = Offer.Owned)
+@Preview(widthDp = 411, heightDp = 914) @Composable fun Credit() = Shell(page = "credits")
+@Preview(widthDp = 914, heightDp = 411) @Composable fun MenuWide() = Shell(going = true, ads = Band)
+@Preview(widthDp = 320, heightDp = 480) @Composable fun MenuSmall() = Shell(going = true, ads = Band)
+@Preview(widthDp = 411, heightDp = 914, fontScale = 1.6f) @Composable fun MenuLarge() = Shell(ads = Band)
+@Preview(widthDp = 600, heightDp = 960) @Composable fun MenuTablet() = Shell(ads = Band)
