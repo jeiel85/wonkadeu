@@ -1,9 +1,13 @@
 package com.jeiel85.wonkadeu.ui
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.lightColorScheme
@@ -12,9 +16,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.jeiel85.wonkadeu.R
 import com.jeiel85.wonkadeu.core.*
 import com.jeiel85.wonkadeu.shop.*
 
@@ -61,7 +70,7 @@ private const val SEVEN = "D3 D8 DQ S6 C9 CJ"
 private fun Shell(first: Screen = Screen.Title, page: String = "", record: String = "1;2;12.3.0;4.6.1", offer: Offer = Offer.Closed(Why.NotOnSale), going: Boolean = false, ads: Ads = NoAds) {
     val shop = remember { object : Shop { override val offer = offer; override fun buy(activity: android.app.Activity) {}; override fun ask() {} } }
     MaterialTheme(lightColorScheme(primary = TEAL, onPrimary = CARD, surface = PANEL, onSurface = INK)) {
-        App(remember { if (going) at("H5 S5", "S9", SEVEN) else at("H5", "S3 S9 H2 H9 D7 C5 CK", SEVEN + " C8") }, remember { Record(record) }, Mute, remember { Taste(true, true) { _, _ -> } }, shop, ads, {}, {}, "0.2.0", first = first, page = page, frozen = true)
+        App(remember { if (going) at("H5 S5", "S9", SEVEN) else at("H5", "S3 S9 H2 H9 D7 C5 CK", SEVEN + " C8") }, remember { Record(record) }, Mute, remember { Taste(true, true) { _, _ -> } }, shop, ads, {}, {}, "0.2.1", first = first, page = page, frozen = true)
     }
 }
 /** A band where the ad would be, drawn grey. */
@@ -83,3 +92,21 @@ private object Band : Ads {
 @Preview(widthDp = 320, heightDp = 480) @Composable fun MenuSmall() = Shell(going = true, ads = Band)
 @Preview(widthDp = 411, heightDp = 914, fontScale = 1.6f) @Composable fun MenuLarge() = Shell(ads = Band)
 @Preview(widthDp = 600, heightDp = 960) @Composable fun MenuTablet() = Shell(ads = Band)
+
+// ---------------------------------------------------------------- the store's pictures (tools/store.sh)
+private const val PHONE = "spec:width=1080px,height=1920px,dpi=420"
+private const val COVER = "spec:width=1024px,height=500px,dpi=160"
+/** The wide picture at the head of the store page: the three across the table, and the name's cards beside them on the wall. */
+@Preview(device = COVER) @Composable fun StoreCover() = Box(Modifier.fillMaxSize()) {
+    val picture = ImageBitmap.imageResource(R.drawable.title)
+    Canvas(Modifier.fillMaxSize()) {
+        val left = 404; val h = picture.height * 620 / picture.width
+        drawImage(picture, IntOffset.Zero, IntSize(2, picture.height), IntOffset(0, -545), IntSize(left + 1, h)); drawImage(picture, IntOffset.Zero, IntSize(picture.width, picture.height), IntOffset(left, -545), IntSize(620, h))
+    }
+    Box(Modifier.offset(34.dp, 150.dp)) { Name(122.dp, null, true) }
+}
+@Preview(device = PHONE) @Composable fun Store1() = Shell()
+@Preview(device = PHONE) @Composable fun Store2() = Screen({ at("H5 H2 S2 JB", "S9 HA H9 D7 C5 JC", SEVEN, pending = 9, wants = ANY, out = 6) }, "1;2;3.1.0;1.2.0", told = "여우: 검은 조커")
+@Preview(device = PHONE) @Composable fun Store3() = Screen({ at("H5 H7", "S3 S9 SJ H2 H9 HK D4 D7 D10 C5 C6 CK JB", "D9", wants = 3, out = 12) }, "1;3;5.2.1;4.6.3", told = "부엉이: 하트 7, 다음 무늬 클로버")
+@Preview(device = PHONE) @Composable fun Store4() = Screen({ at("H5 D5", "S3 S9 H2 H9 D7 C5 CK", SEVEN) }, open = "suit")
+@Preview(device = PHONE) @Composable fun Store5() = Shell(page = "how")
