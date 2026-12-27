@@ -183,7 +183,9 @@ class Table(private val kit: Kit, private val ui: Ui, private val feel: Feel, va
     private fun ready() { val c = px; ui.panel(c, ui.h * .345f, 8.6f, 2.3f, Ink.CREAM); ui.title(Words.name(foe), c, ui.h * .345f + .45f, .8f, Ink.DARK, within = 7.6f); ui.words(Words.trick(foe), c, ui.h * .345f - .5f, .44f, Ink.RED, within = 7.8f) }
     /** What the first table has to say. */
     private fun teach() { if (run.stage > 0 || run.phase != Phase.PLAY || run.last >= 0 || signFor > 0f) return; val t = if (run.bomb > 0) (if (run.on == ME) "공격 카드나 3으로 받아쳐요" else "숫자만큼 카드를 먹여요") else if (run.stuck) "낼 것이 없으면 더미를 눌러 한 장 먹어요" else if (run.time < 9f) "바닥과 무늬나 숫자가 같은 카드를 눌러요" else if (run.time < 17f) "차례는 없어요. 먼저 내는 사람이 임자예요" else return; val y = handY + 2.75f; ui.panel(px + .5f, y, 8.2f, 1.05f, Ink.CREAM); ui.words(t, px + .5f, y, .42f, Ink.DARK, within = 7.4f) }
+    /** The middle of what can be seen of a card: its right part lies under the next one. */
+    private fun seen(k: Int, n: Int) = if (k == n - 1) slotX(k, n) else (slotX(k, n) - cw / 2 + min(slotX(k, n) + cw / 2, slotX(k + 1, n) - cw / 2)) / 2
     /** For tools/play.py: what lies where, in parts of the screen. */
-    val where: String get() { val n = shown; val r = java.util.Locale.ROOT; return "cards " + (0 until n).joinToString(",") { "%d:%.3f:%.3f:%d".format(r, run.mine[it], slotX(it, n) / ui.w, 1 - slotY(it, n) / ui.h, if (run.can(run.mine[it])) 1 else 0) } + " deck %.3f:%.3f cry %.3f:%.3f".format(r, deckX / ui.w, 1 - py / ui.h, cryX / ui.w, 1 - cryY / ui.h) }
+    val where: String get() { val n = shown; val r = java.util.Locale.ROOT; return "cards " + (0 until n).joinToString(",") { "%d:%.3f:%.3f:%d".format(r, run.mine[it], seen(it, n) / ui.w, 1 - slotY(it, n) / ui.h, if (run.can(run.mine[it])) 1 else 0) } + " deck %.3f:%.3f cry %.3f:%.3f".format(r, deckX / ui.w, 1 - py / ui.h, cryX / ui.w, 1 - cryY / ui.h) }
     private companion object { val ICED: Color = Color.valueOf("9CC4F0"); val SUITS = listOf(Ink.DARK, Ink.RED, Ink.BLUE, Ink.GREEN) }
 }
