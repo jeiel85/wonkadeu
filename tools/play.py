@@ -62,8 +62,13 @@ def play():
         else: time.sleep(.1)
     say(last("run")[:110]); return r["phase"]
 def lose(then="LOST"):
-    """Leaves the cards alone until the other has none."""
-    until("the table to be lost", lambda: run()["phase"] == "LOST", 240); say(last("run")[:80]); screen(f"PLAY {then}", 40)
+    """Plays as badly as one can: lays what does not fit and takes cards, until one is buried or the other has none left."""
+    n = 0
+    while (r := run())["phase"] in ("READY", "PLAY"):
+        n += 1; assert n < 900, "a table that cannot be lost: " + last("run")
+        if r["phase"] == "READY" or r["lock"] or r["bomb"] or r["last"] >= 0: time.sleep(.15); continue
+        bad = [c for c in r["cards"] if not c[3]]; tap(bad[0][1:3] if bad else r["deck"]); time.sleep(.1)
+    assert r["phase"] == "LOST", last("run"); say(last("run")[:80]); screen(f"PLAY {then}", 40)
 def kept(name): m = re.search(rf'name="{name}">([^<]*)<', sh(f"run-as {PKG} cat shared_prefs/slap.xml", ok=False)); return m and m[1]
 def crashed(): return re.search(r"FATAL EXCEPTION.*|signal \d+ \(SIG.*|ANR in com\.jeiel85.*", adb("logcat", "-d", "-b", "main,crash,system", "-t", "3000"))
 def start(*extra): sh(f"am start -W -n {PKG}/{APP}.MainActivity " + " ".join(extra))
