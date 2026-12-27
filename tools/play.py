@@ -1,217 +1,132 @@
-"""Plays One Card by touch on a 1080x2400 phone emulator and keeps screenshots.
+"""The whole game tried by touch on a phone or an emulator.
 
-python tools/play.py <debug apk> <re-signed release apk> <output folder> [play | shell]
-Two parts that do not need each other (CI runs them side by side): "play" is the table itself; "shell" is what is around it (see tools/shell.py): the title and its pages, the pause, the ads, the release build. Without a part named, both.
-Everything is read from what the screen tells a screen reader ("내 카드: 하트 7, 낼 수 있음", "바닥 하트 5, 낼 무늬 하트", "상대 곰, 카드 7장, 0승 0패")
-and, in the debug build, from the app's own save. The one across the table takes about a second over each card, so the script waits for its own turn.
-This part opens the table at once, without ads (--ez play true --ez ads false).
+python3 tools/play.py <debug apk> <release apk> <folder for pictures> [game | release]
+The game is one picture, so the debug build says to the log (tag "wonkadeu") which screen is up ("screen PLAY NONE"), where its buttons are ("places 게임 시작:0.500,0.790|…", in parts of the screen),
+how the table stands ("run 0 PLAY mine 8 his 7 bomb 0 on -1 last -1 lock 0 score 0 cards 12:0.1:0.8:1,... deck 0.1:0.5 cry 0.5:0.4": the table, the phase, the cards of both, an attack and against whom, who has one card left, whether my hand is stuck,
+the score, each open card of mine with its place in parts of the screen and whether it fits, the places of the deck and of the "one card!" button) and what ads and shop do. The release build says nothing: there only pictures and the absence of a crash are looked at.
+"game" plays the debug build only, "release" opens the release build only (the two can run at the same time on two emulators); without a word both are done.
 """
-import re, subprocess, sys, time
+import re, subprocess, sys, threading, time
 from pathlib import Path
+DEBUG, RELEASE, OUT = sys.argv[1], sys.argv[2], Path(sys.argv[3]); PART = sys.argv[4] if len(sys.argv) > 4 else "both"; OUT.mkdir(parents=True, exist_ok=True)
+APP = "com.jeiel85.wonkadeu"; PKG = APP + ".debug"; lines = []; begun = time.time()
 
-sys.path.insert(0, str(Path(__file__).parent)); import shell
+def adb(*a, raw=False, wait=120, ok=True):
+    r = subprocess.run(["adb", *a], capture_output=True, timeout=wait)
+    if ok and r.returncode: raise SystemExit(f"FAILED adb {' '.join(a)[:80]}: {r.stderr.decode(errors='replace')[:300]}")
+    return r.stdout if raw else r.stdout.decode("utf-8", "replace")
+def sh(c, **k): return adb("shell", c, **k)
+def shot(name): (OUT / f"{name}.png").write_bytes(adb("exec-out", "screencap", "-p", raw=True)); say(f"shot {name}")
+def say(s): print(f"{time.time() - begun:6.1f} {s}", flush=True)
+def fail(s): shot("failed"); say("FAILED " + s); print(sh("dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'", ok=False), [(w, b) for w, b in nodes()][:12]); print("\n".join(lines[-40:])); raise SystemExit(1)
+def nodes():
+    """Words and places of what the system shows (the game itself is one picture without words)."""
+    xml = sh("uiautomator dump /data/local/tmp/u.xml >/dev/null 2>&1; cat /data/local/tmp/u.xml", ok=False)
+    return [(w, tuple(map(int, b))) for n in re.findall(r"<node [^>]*>", xml) for w in re.findall(r'(?:text|content-desc)="([^"]+)"', n) for b in re.findall(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)]
+def middle(b): sh(f"input tap {(b[0] + b[2]) // 2} {(b[1] + b[3]) // 2}")
+def clear():
+    """Closes what the system lays over a game at first: the note about the full screen, and a slow emulator's "isn't responding"."""
+    for _ in range(4):
+        b = next((b for w, b in nodes() if w in ("Got it", "Wait", "확인", "대기")), None)
+        if b is None: return
+        say("closed a note of the system"); middle(b); time.sleep(1)
+def listen():
+    p = subprocess.Popen(["adb", "logcat", "-v", "raw", "-s", "wonkadeu:D"], stdout=subprocess.PIPE)
+    for l in p.stdout: lines.append(l.decode("utf-8", "replace").rstrip())
+def last(head): return next((l for l in reversed(lines) if l.startswith(head)), "")
+def until(what, test, wait=25):
+    end = time.time() + wait
+    while time.time() < end:
+        if test(): return
+        time.sleep(.1)
+    fail(f"waited {wait} s for {what}; screen: {last('screen')!r}, run: {last('run')!r}")
+def screen(want, wait=25): until(f"screen {want}", lambda: last("screen") == f"screen {want}", wait); time.sleep(.25)
+def places(): return {n: (float(x), float(y)) for n, x, y in re.findall(r"([^|:]+):([\d.]+),([\d.]+)", last("places").removeprefix("places "))}
+def press(name):
+    if APP not in sh("dumpsys window | grep mCurrentFocus", ok=False): clear()
+    until(f"the button {name}", lambda: name in places(), 12); x, y = places()[name]; sh(f"input tap {round(x * W)} {round(y * H)}")
+def run():
+    m = re.match(r"run (\d+) (\w+) mine (\d+) his (\d+) bomb (\d+) on (-?\d) last (-?\d) lock (\d) score (\d+) cards (\S*) deck ([\d.]+):([\d.]+) cry ([\d.]+):([\d.]+)", last("run"))
+    return None if m is None else dict(table=int(m[1]), phase=m[2], mine=int(m[3]), his=int(m[4]), bomb=int(m[5]), on=int(m[6]), last=int(m[7]), lock=m[8] == "1", score=int(m[9]), cards=[(int(c), float(x), float(y), k == "1") for c, x, y, k in (s.split(":") for s in m[10].split(",") if s)], deck=(float(m[11]), float(m[12])), cry=(float(m[13]), float(m[14])))
+def tap(at): sh(f"input tap {round(at[0] * W)} {round(at[1] * H)}")
+def play():
+    """Plays until the table is over: shouts when it is time, lays what fits, takes a card when nothing does."""
+    n = 0; idle = 0
+    while (r := run())["phase"] in ("READY", "PLAY"):
+        n += 1; assert n < 1500, "a table that does not end: " + last("run")
+        if r["phase"] == "READY" or r["lock"]: time.sleep(.1); continue
+        if r["last"] >= 0: tap(r["cry"]); continue
+        fit = [c for c in r["cards"] if c[3]]
+        if fit: tap(fit[0][1:3]); idle = 0
+        elif r["bomb"] == 0: idle += 1; (tap(r["deck"]) if idle % 8 == 0 else time.sleep(.15))
+        else: time.sleep(.1)
+    say(last("run")[:110]); return r["phase"]
+def lose(then="LOST"):
+    """Leaves the cards alone until the other has none."""
+    until("the table to be lost", lambda: run()["phase"] == "LOST", 240); say(last("run")[:80]); screen(f"PLAY {then}", 40)
+def kept(name): m = re.search(rf'name="{name}">([^<]*)<', sh(f"run-as {PKG} cat shared_prefs/slap.xml", ok=False)); return m and m[1]
+def crashed(): return re.search(r"FATAL EXCEPTION.*|signal \d+ \(SIG.*|ANR in com\.jeiel85.*", adb("logcat", "-d", "-b", "main,crash,system", "-t", "3000"))
+def start(*extra): sh(f"am start -W -n {PKG}/{APP}.MainActivity " + " ".join(extra))
 
-DEBUG, RELEASE, OUT = sys.argv[1], sys.argv[2], Path(sys.argv[3]); PART = sys.argv[4] if len(sys.argv) > 4 else ""
-PKG = "com.jeiel85.wonkadeu.debug"
-OUT.mkdir(parents=True, exist_ok=True)
-SUITS = ["스페이드", "하트", "다이아몬드", "클로버"]; RANKS = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"]
-def number(name): return 52 if name == "검은 조커" else 53 if name == "색 조커" else SUITS.index(name.split()[0]) * 13 + RANKS.index(name.split()[1])
+adb("logcat", "-c"); threading.Thread(target=listen, daemon=True).start()
+sh("settings put secure immersive_mode_confirmations confirmed", ok=False)
+# (A slow emulator's launcher likes to stop answering, and says so over the game. What happens to the game itself is read from the log: crashed().)
+sh("settings put global hide_error_dialogs 1", ok=False)
+# (An emulator that draws without a graphics card is slow: with fewer points the same screen goes several times as fast. A phone is left as it is.)
+if "sdk" in sh("getprop ro.product.model").lower(): sh("wm size 720x1600; wm density 280"); time.sleep(3)
+size = re.findall(r"(\d+)x(\d+)", sh("wm size"))[-1]; W, H = map(int, size)
+adb("uninstall", PKG, ok=False); adb("install", "-r", "-g", DEBUG, wait=240); start("--ei seed 11")
+screen("TITLE NONE", 60); clear(); shot("title")
 
-def adb(*a, raw=False, wait=240):
-    # A command the emulator never answers is named at once, instead of holding the whole run until its time is up.
-    try: r = subprocess.run(["adb", *a], capture_output=True, check=True, timeout=wait).stdout
-    except subprocess.TimeoutExpired: print(f"FAILED adb {' '.join(a)[:90]} gave no answer in {wait} s", flush=True); raise
-    return r if raw else r.decode("utf-8", "replace")
-def sh(c): return adb("shell", c)
-def shot(name): (OUT / f"{name}.png").write_bytes(adb("exec-out", "screencap", "-p", raw=True)); print("shot", name, flush=True)
-def save(): return sh(f"run-as {PKG} cat shared_prefs/play.xml 2>/dev/null || true") if PKG.endswith(".debug") else ""
-def screen(tries=4):
-    xml = sh("uiautomator dump /data/local/tmp/u.xml >/dev/null 2>&1; cat /data/local/tmp/u.xml 2>/dev/null; rm -f /data/local/tmp/u.xml")
-    # Another app of the emulator that hangs puts its dialog over the table: it is told to wait. A screen that could not be read is read again.
-    m = re.search(r'text="Wait"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', xml)
-    if m and tries: x0, y0, x1, y1 = map(int, m.groups()); sh(f"input tap {(x0 + x1) // 2} {(y0 + y1) // 2}"); time.sleep(1); return screen(tries - 1)
-    if "<node" not in xml and tries: time.sleep(.5); return screen(tries - 1)
-    return xml
-def tap(p, rest=.25): sh(f"input tap {int(p[0])} {int(p[1])}"); time.sleep(rest)
-def check(ok, what, seconds=8):
-    """ok may be a function: it is then asked again for a few seconds."""
-    if callable(ok):
-        end = time.time() + seconds; good = ok()
-        while not good and time.time() < end: time.sleep(.4); good = ok()
-        ok = good
-    print("ok" if ok else "FAILED", what, flush=True)
-    if not ok:
-        shot("failed"); xml = screen(); (OUT / "failed.xml").write_text(xml, "utf-8")
-        print("on the screen:", said(xml)[:40], "| saved:", (kept() or {}).get("raw"), flush=True)
-        raise SystemExit(what)
-def said(xml=None): return re.findall(r'(?:text|content-desc)="([^"]+)"', xml or screen())
-def nodes(xml):
-    """Every thing on the screen that says something: its words, whether it can be touched now, and where it is."""
-    out = []
-    for n in re.findall(r"<node [^>]*>", xml):
-        words = re.search(r'content-desc="([^"]+)"', n) or re.search(r'text="([^"]+)"', n); b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
-        if words and b: out.append({"says": words[1], "on": 'enabled="true"' in n, "box": tuple(int(v) for v in b.groups())})
-    return out
-def middle(b): return ((b[0] + b[2]) / 2, (b[1] + b[3]) / 2)
-def around(box, xml):
-    """The thing to touch that words are written on: the smallest thing around them that can be touched, or the words' own place if there is none.
-    (What the screen tells of a button is two things: the button, which says nothing, and inside it its words, no larger than the letters.)"""
-    found = None
-    for n in re.findall(r"<node [^>]*>", xml):
-        b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
-        if not b or 'clickable="true"' not in n: continue
-        c = tuple(int(v) for v in b.groups())
-        if c[0] <= box[0] and c[1] <= box[1] and c[2] >= box[2] and c[3] >= box[3] and (found is None or (c[2] - c[0]) * (c[3] - c[1]) < (found[2] - found[0]) * (found[3] - found[1])): found = c
-    return found or box
-def find(words, xml=None, starts=False):
-    """The middle of the thing that says exactly these words (or begins with them), or None."""
-    n = next((n for n in nodes(xml or screen()) if (n["says"].startswith(words) if starts else n["says"] == words)), None)
-    return middle(n["box"]) if n else None
-def named(words, xml=None, starts=False): return find(words, xml, starts) is not None
-def table(xml=None):
-    """The table as the screen tells it: the one across, the deck, the pile, my cards, the button for taking cards, and whether the game is over."""
-    xml = xml or screen(); all_ = nodes(xml); t = {"xml": xml, "cards": [], "take": None, "over": None}
-    for n in all_:
-        w = n["says"]
-        if m := re.fullmatch(r"상대 (\S+), 카드 (\d+)장, (\d+)승 (\d+)패", w): t.update(them=m[1], theirs=int(m[2]), won=int(m[3]), lost=int(m[4]), who=middle(n["box"]))
-        elif m := re.fullmatch(r"남은 카드 (\d+)장", w): t["deck"] = int(m[1])
-        elif m := re.fullmatch(r"바닥 (.+?), (공격 (\d+)장|아무 카드나 낼 수 있음|낼 무늬 (\S+))", w): t.update(top=m[1], pending=int(m[3] or 0), wants=m[4])
-        elif m := re.fullmatch(r"내 카드: (.+?)(, 낼 수 있음)?", w):
-            # The cards lie one over the other: a card is touched on its own corner, which always shows.
-            t["cards"].append({"name": m[1], "ok": bool(m[2]) and n["on"], "at": (n["box"][0] + 40, n["box"][1] + 70), "box": n["box"]})
-        elif m := re.fullmatch(r"(?:(\d+)장|카드) 가져가기", w): t["take"] = {"n": int(m[1] or 0), "on": n["on"] and m[1] is not None, "at": middle(n["box"]), "box": around(n["box"], xml)}
-        elif w in ("이겼어요", "졌어요"): t["over"] = w
-    # (The panel at the end of a game lies over the pile, which a screen reader then no longer reaches: a game that is over is told by its panel alone.)
-    return t if t["over"] or ("top" in t and "them" in t and t["take"]) else None
-def kept():
-    """What is written down (the debug build only): whose turn, the attack, the winner, the deck, the pile and both hands as numbers, and the record."""
-    s = save(); m = re.search(r'name="game">([^<]*)<', s); r = re.search(r'name="record">([^<]*)<', s)
-    if not m or not m[1].startswith("1;"): return None
-    p = m[1].split(";"); cards = [[int(v) for v in part.split(".")] if part else [] for part in p[8:12]]
-    rec = r[1].split(";") if r else ["1", "1", "0.0.0", "0.0.0"]
-    return {"turn": int(p[2]), "pending": int(p[3]), "wants": int(p[4]), "winner": int(p[6]), "deck": cards[0], "pile": cards[1], "mine": cards[2], "theirs": cards[3], "raw": m[1],
-            "level": int(rec[1]), "won": [int(v) for v in rec[2].split(".")], "lost": [int(v) for v in rec[3].split(".")]}
-def home(): sh("input keyevent 3"); time.sleep(1)
-def front(): sh(f"am start -W -n {PKG}/com.jeiel85.wonkadeu.ui.MainActivity --ez play true --ez ads false"); time.sleep(1)
-def start(fresh=False):
-    """Opens the table: as it was left, or `fresh` with nothing written down at all (the debug build only). Gives the table as it came up."""
-    home(); sh(f"am force-stop {PKG}")
-    if fresh: subprocess.run(["adb", "shell", f"run-as {PKG} sh -c 'rm -f shared_prefs/play.xml'"], check=True)
-    sh(f"am start -W -n {PKG}/com.jeiel85.wonkadeu.ui.MainActivity --ez play true --ez ads false"); began = time.time(); t = table()
-    while not t:
-        if time.time() - began > 40: check(False, "the table came up")
-        time.sleep(1); t = table()
-    return t
-def settle(seconds=60):
-    """Waits until it is my turn or the game is over, and gives the table then."""
-    end = time.time() + seconds; t = table()
-    while time.time() < end and not (t and (t["over"] or t["take"]["on"])): time.sleep(.5); t = table()
-    check(t is not None and (t["over"] or t["take"]["on"]), "it becomes my turn (or the game ends)"); return t
-def move(t, sevens=False):
-    """One move of mine: the first card that may be played (a 7 only if there is nothing else, or if `sevens`), or cards from the deck. Gives what was done."""
-    k0 = kept(); can = [c for c in t["cards"] if c["ok"]]
-    if not can:
-        tap(t["take"]["at"])
-        if k0: check(lambda: (k := kept()) and (len(k["mine"]) > len(k0["mine"]) or k["winner"] != -1), f"{t['take']['n']} cards are taken")
-        return "take"
-    seven = [c for c in can if c["name"].endswith(" 7")]; card = (seven if sevens and seven else [c for c in can if c not in seven] or can)[0]
-    tap(card["at"])
-    if card in seven and len(t["cards"]) > 1:
-        # A 7 asks for the suit to follow: the one I hold most of.
-        suits = []; end = time.time() + 8
-        while not suits and time.time() < end: suits = [(int(m[2]), middle(n["box"]), m[1]) for n in nodes(screen()) if (m := re.fullmatch(r"(\S+), 내 손에 (\d+)장", n["says"]))]
-        check(len(suits) == 4, f"a 7 asks which suit to follow: {[s[2] for s in suits]}"); best = max(suits); tap(best[1])
-        if k0: check(lambda: (k := kept()) and number(card["name"]) not in k["mine"], f"{card['name']} is played, naming {best[2]}")
-        return card["name"] + " → " + best[2]
-    if k0: check(lambda: (k := kept()) and number(card["name"]) not in k["mine"] and number(card["name"]) in k["pile"] + k["deck"], f"{card['name']} goes onto the pile")
-    return card["name"]
-def game(most=400, until=None):
-    """Plays until the game is over (or until `until` says so of the table at my turn). Gives the table at the end and how many moves were mine."""
-    moves = 0; t = settle()
-    while not t["over"] and moves < most and not (until and until(t)): move(t); moves += 1; t = settle()
-    return t, moves
+def game():
+    for name, over_ in (("문방구", "SHOP"), ("동네 사람들", "BOOK"), ("놀이 방법", "HOW"), ("만든 이들", "CREDITS"), ("설정", "SETTINGS")):
+        press(name); screen(f"TITLE {over_}"); shot(over_.lower())
+        if over_ == "SHOP": press("카드 뒷면"); time.sleep(.5); shot("backs")
+        if over_ != "SETTINGS": press("돌아가기") if over_ == "SHOP" else sh("input keyevent 4"); screen("TITLE NONE")
+    press("소리"); until("sound off", lambda: kept("sound") == "off", 8); press("소리"); until("sound on", lambda: kept("sound") == "on", 8)
+    press("기록 지우기"); screen("TITLE WIPE"); press("그만두기"); screen("TITLE SETTINGS"); sh("input keyevent 4"); screen("TITLE NONE"); say("pages and the back key work")
 
-if PART in ("", "play"):
-    adb("install", "-r", DEBUG)
-    t = start(fresh=True); shot("1-new"); k = kept()
-    check(k is not None and sorted(k["deck"] + k["pile"] + k["mine"] + k["theirs"]) == list(range(54)), "a new game has every card once")
-    check(len(k["mine"]) == 7 and k["winner"] == -1 and t["them"] == "곰" and (t["won"], t["lost"]) == (0, 0), f"seven cards in my hand, the bear across, nothing won or lost: {t['them']} {len(k['mine'])}")
-    t = settle(); check(len(t["cards"]) == len(kept()["mine"]) and sorted(number(c["name"]) for c in t["cards"]) == sorted(kept()["mine"]), "the screen shows the hand that is written down")
+    press("게임 시작"); screen("PLAY NONE"); until("a table", lambda: run() and run()["phase"] == "PLAY", 30); shot("play")
+    sh("input keyevent 4"); screen("PLAY PAUSE"); shot("pause"); was = last("run"); time.sleep(3); assert last("run") == was, "the table goes on while it is paused"; press("계속하기"); screen("PLAY NONE")
+    sh("input keyevent 3"); time.sleep(1.5); start(); until("the game to be in front again", lambda: APP in sh("dumpsys window | grep mCurrentFocus", ok=False), 20); time.sleep(2.5); screen("PLAY PAUSE", 15); press("계속하기"); screen("PLAY NONE"); say("pausing, leaving and coming back work")
+    # A card that fits goes on the pile when it is touched. (A slow hand can lose even the first table: then another is played.)
+    for go in range(4):
+        if play() == "WON": break
+        say("lost the first table: once more"); screen("PLAY LOST", 40); press("끝내기"); screen("PLAY RESULT", 40); time.sleep(1); press("다시 치기"); screen("PLAY NONE", 60); until("a new table", lambda: run()["phase"] == "PLAY", 30)
+    else: fail("the first table was lost four times")
+    shot("won"); assert run()["mine"] == 0 or run()["his"] >= 20, last("run"); assert run()["score"] > 0, last("run")
+    # Won: something to learn, then the next table.
+    screen("PLAY PICK", 60); time.sleep(.6); shot("pick"); press(next(n for n in places() if n.startswith("익히기"))); until("it to be learned", lambda: not any(n.startswith("익히기") for n in places()), 8); shot("picked")
+    sh("input keyevent 4"); screen("PLAY PAUSE"); press("계속하기"); screen("PLAY PICK", 10); press("다음 자리"); screen("PLAY NONE"); until("the next table", lambda: run()["table"] == 1 and run()["phase"] == "PLAY", 30); time.sleep(2); shot("table2")
+    lose(); time.sleep(.6); shot("lost")
+    # Going on for an ad, if one came (that is up to the network): the test ad is watched, closed, and the table goes on.
+    until("an answer of the ads", lambda: any(l.startswith("ads reward") for l in lines), 40); say(last("ads reward"))
+    if "절반 버리고" in places():
+        press("절반 버리고"); until("the ad", lambda: last("ads reward shown") or last("ads reward closed"), 20); say("an ad is up"); time.sleep(4); shot("ad")
+        end = time.time() + 75
+        while time.time() < end and not last("ads reward closed"):
+            if last("ads reward earned"):
+                b = next((b for w, b in nodes() if re.search("close|skip|닫기|dismiss", w, re.I)), None)
+                if b: middle(b)
+                else: sh("input keyevent 4")
+            time.sleep(2)
+        until("the ad to be closed", lambda: last("ads reward closed"), 5); say(last("ads reward closed"))
+        if last("ads reward closed").endswith("true"): screen("PLAY NONE", 15); until("the table to go on", lambda: run()["phase"] == "PLAY", 30); shot("revived"); assert run()["mine"] <= 10, last("run"); lose("RESULT")
+        else: screen("PLAY LOST", 15); press("끝내기")
+    else: press("끝내기")
+    screen("PLAY RESULT", 40); time.sleep(1.2); shot("result"); save = kept("save"); say(f"kept: {save}"); assert save and save.startswith("2;") and int(save.split(";")[1]) > 0, save
+    press("다시 치기"); screen("PLAY NONE", 20); press("멈춤"); screen("PLAY PAUSE"); press("처음 화면으로"); screen("TITLE NONE"); assert "이어 하기" in places(), places(); shot("going"); press("이어 하기"); screen("PLAY NONE")
+    sh(f"am force-stop {PKG}"); start(); screen("TITLE NONE", 60); assert kept("save") == save, (kept("save"), save); say("a run left, gone on with, and the record after a restart are right")
+    if (c := crashed()): fail(c[0])
+    sh(f"am force-stop {PKG}")
 
-    # A card that does not fit cannot be played: nothing changes.
-    no = next((c for c in t["cards"] if not c["ok"]), None)
-    if no: before = kept()["raw"]; tap(no["at"], .8); check(kept()["raw"] == before, f"{no['name']} does not fit and stays in the hand")
-    # The cards that the screen calls playable are the ones the rules allow on this pile.
-    k = kept(); top = k["pile"][-1]
-    def fits(card):
-        joker = card >= 52; attack = lambda c: 7 if c == 53 else 5 if c == 52 else 3 if c % 13 == 0 else 2 if c % 13 == 1 else 0
-        if k["pending"]: return attack(card) >= attack(top) and (joker or (top < 52 and (card % 13 == top % 13 or card // 13 == top // 13)))
-        return joker or k["wants"] == -1 or card // 13 == k["wants"] or (top < 52 and card % 13 == top % 13)
-    check(sorted(number(c["name"]) for c in t["cards"] if c["ok"]) == sorted(c for c in k["mine"] if fits(c)), f"the cards that stand up are the ones that fit: {[c['name'] for c in t['cards'] if c['ok']]} on {t['top']}")
+def release():
+    spot = places()["게임 시작"][1]; sh(f"am force-stop {PKG}"); adb("uninstall", APP, ok=False); adb("install", "-r", RELEASE, wait=240); sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(9); clear(); shot("release-title")
+    x, y = .5, spot; sh(f"input tap {round(x * W)} {round(y * H)}"); time.sleep(6); sh(f"input tap {round(W * .5)} {round(H * .87)}"); time.sleep(1.5); shot("release-play")
+    a, b = ((OUT / f"release-{n}.png").stat().st_size for n in ("title", "play")); assert min(a, b) > 300_000, f"pictures of the release build are nearly empty: {a}, {b}"
+    assert APP in sh("dumpsys activity activities | grep -m1 ResumedActivity"), "the release build is not in front"
+    if (c := crashed()): fail(c[0])
 
-    # A few moves, then the game is left and comes back as it was.
-    for _ in range(3):
-        if not t["over"]: move(t); t = settle()
-    shot("2-playing"); k = kept()
-    if not t["over"]:
-        t2 = start(); k2 = kept(); check(k2["mine"] == k["mine"] and k2["pile"] == k["pile"] and sorted(number(c["name"]) for c in t2["cards"]) == sorted(k["mine"]), "left and opened again, the table is as it was")
-        # The one across waits while the game is stopped: a card is taken (the turn passes) and the game is stopped in the same breath.
-        # (If the emulator is too slow for that and the other has already moved, this is said and not counted as a failure.)
-        t = settle()
-        if not t["over"]:
-            stop = find("잠깐 멈춤", t["xml"]); sh(f"input tap {int(t['take']['at'][0])} {int(t['take']['at'][1])}; input tap {int(stop[0])} {int(stop[1])}")
-            check(lambda: named("계속하기"), "stopped right after a move"); k = kept()
-            if k["turn"] == 1 and k["winner"] == -1:
-                time.sleep(3); check(kept()["raw"] == k["raw"], "the one across waits while the game is stopped")
-                tap(find("계속하기")); check(lambda: kept()["raw"] != k["raw"], "and moves once it goes on")
-            else: print("skipped: the one across had moved before the game was stopped", flush=True); sh("input keyevent 4"); time.sleep(.5)
-
-    # A whole game against the bear.
-    t, moves = game(); shot("4-over"); k = kept()
-    check(t["over"] is not None and k["winner"] in (0, 1), f"the game comes to an end after {moves} moves of mine: {t['over']}")
-    check((t["over"] == "이겼어요") == (k["winner"] == 0) and (not k[("mine", "theirs")[k["winner"]]] or len(k[("theirs", "mine")[k["winner"]]]) >= 16), "who won is who is out of cards, or whose opponent holds sixteen")
-    check(k["won"][0] + k["lost"][0] == 1 and k["won"][0] == (1 if k["winner"] == 0 else 0), f"the game is counted once: {k['won']} {k['lost']}")
-    check(named(f"곰 상대로 {k['won'][0]}승 {k['lost'][0]}패"), "and the panel says so")
-    start(); check(lambda: (table() or {}).get("over") == t["over"] and kept()["won"] == k["won"] and kept()["lost"] == k["lost"], "opened again, the game is still over and is not counted twice")
-    tap(find("한 판 더")); check(lambda: (k2 := kept()) and k2["winner"] == -1 and len(k2["mine"]) == 7 and sorted(k2["deck"] + k2["pile"] + k2["mine"] + k2["theirs"]) == list(range(54)), "another game deals anew")
-    check(kept()["raw"].split(";")[8:] != k["raw"].split(";")[8:], "with other cards")
-
-    # Another one across the table is asked on the title: the game begun is dropped and not counted.
-    def ask(who, level):
-        """Goes to the title and begins a game with another of the three."""
-        x = screen()
-        if not named("처음 화면으로", x): tap(find("잠깐 멈춤", x)); check(lambda: named("처음 화면으로"), "the way to the title")
-        tap(find("처음 화면으로")); check(lambda: named(who, starts=True) and named("설정"), "the title, with the three to play against"); time.sleep(.6); tap(find(who, starts=True), .8); shot("5-ask-" + str(level))
-        tap(find("게임 시작")); check(lambda: (table() or {}).get("them") == who and kept()["level"] == level and kept()["winner"] == -1 and len(kept()["mine"]) >= 7, f"{who} sits across now, with a new game")
-    move(settle()); settle(); k = kept(); ask("여우", 2); k2 = kept(); check(k2["won"] == k["won"] and k2["lost"] == k["lost"], "the dropped game is not counted")
-    # A game against the fox, playing 7s whenever they fit, so that suits are named.
-    t = settle(); done = 0
-    while not t["over"] and done < 400: move(t, sevens=True); done += 1; t = settle()
-    k = kept(); shot("6-fox"); check(t["over"] is not None and k["won"][1] + k["lost"][1] == 1 and k["won"][0] + k["lost"][0] == 1, f"a game against the fox is counted for the fox: {k['won']} {k['lost']}")
-    ask("부엉이", 3)
-
-    # Other shapes of screen: everything to touch stays on the screen.
-    def inside(what, w, h, dp):
-        """Nothing to touch is cut off: what a screen reader is told of a thing is only the part of it on the screen, so each must be as large as it is made (a card 46dp wide at least, the button 48dp tall)."""
-        t = settle(); cards = [c["box"] for c in t["cards"]]; b = t["take"]["box"]
-        cut = [c for c in cards if c[2] - c[0] < 44 * dp or c[3] - c[1] < 62 * dp or c[2] > w or c[3] > h] + ([b] if b[3] - b[1] < 46 * dp or b[2] - b[0] < 200 * dp or b[3] > h else [])
-        shot(what.replace(" ", "-")); check(not cut and len(cards) == len(kept()["mine"]), f"{what}: every card and the button are whole on the screen ({len(cards)} cards; cut: {cut[:3]})")
-    sh("wm size 720x1280; wm density 320"); time.sleep(2); inside("a small phone", 720, 1280, 2.0)
-    sh("wm size reset; wm density reset"); time.sleep(2); shell.turn(1); time.sleep(2); inside("on its side", 2400, 1080, 2.625)
-    shell.turn(0); time.sleep(2); sh("settings put system font_scale 1.3"); time.sleep(2); inside("large letters", 1080, 2400, 2.625)
-    sh("settings put system font_scale 1.0"); time.sleep(1)
-    # (Only this app's crashes: another app of the emulator may well have crashed meanwhile.)
-    crashes = adb("logcat", "-b", "crash", "-d"); bad = [l for l in crashes.splitlines() if "com.jeiel85.wonkadeu" in l]
-    check(not bad, f"nothing crashed: {bad[:3]}")
-
-if PART in ("", "shell"):
-    def begin(): move(settle())
-    def finish(): t, n = game(); check(t["over"] is not None, f"the game comes to an end after {n} moves of mine")
-    def released():
-        global PKG
-        PKG = "com.jeiel85.wonkadeu"; t = settle(); n = 0
-        while not t["over"] and n < 5: move(t); n += 1; t = settle()
-        check(n > 0, f"the release build plays: {n} moves of mine")
-    shell.run(shell.Game(tag="wonkadeu", name="원카드", out=OUT, debug=DEBUG, release=RELEASE, how=["손에 든 카드를 먼저", "공격 카드"], rules="손에 든 카드를 먼저", begin=begin, finish=finish, again="한 판 더", counts=False,
-                         playing=lambda xml: table(xml) is not None, released=released))
-print("all good", flush=True)
+if PART != "release": game()
+if PART != "game": release()
+say("everything passed")
