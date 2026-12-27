@@ -1,2 +1,3 @@
+Uses far less memory, and reads its pictures ahead of time so that it stumbles less.
 Fixed the words on the shop cards being hidden by the price button.
 Moved your best score into the start button on the title screen.
