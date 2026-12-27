@@ -1,8 +1,2 @@
-The game was made anew. There are no turns any more: whoever slams a card of the same suit or number first gets the pile.
-- Twos, aces and jokers grow every time they are sent back
-- One card left? Shout first
-- 12 neighbours with habits of their own
-- 12 knacks to learn, one after each win
-- Things and card backs to collect
-- New pictures like old printed cards, new music and sounds
-Wins and losses of the last version are not carried over.
+Fixed the words on the shop cards being hidden by the price button.
+Moved your best score into the start button on the title screen.
