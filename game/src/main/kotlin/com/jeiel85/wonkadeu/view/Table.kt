@@ -131,10 +131,12 @@ class Table(private val kit: Kit, private val ui: Ui, private val feel: Feel, va
     private fun card(c: Int, x: Float, y: Float, size: Float, turn: Float, face: Boolean, alpha: Float = 1f, dim: Float = 0f, shadow: Float = .10f) {
         val w = cw * size; val h = ch * size; val p = kit.picture(if (face && c >= 0) "card$c" else "back${run.back.ordinal}"); if (shadow > 0f) kit.draw(p, x + shadow, y - shadow * 1.5f, w, h, turn, Color.BLACK, .38f * alpha); kit.draw(p, x, y, w, h, turn, if (dim > 0f) Color(1 - dim, 1 - dim, 1 - dim * .8f, 1f) else Color.WHITE, alpha)
     }
+    /** How tall he sits there: on a short screen smaller, so that his head stays under the dark band. */
+    private val tall get() = min(6.9f, ui.high - 1.35f - (foeY - .5f))
     private fun person() {
-        val struck = hit > 0f; val name = "foe${foe.ordinal}${if (struck) "h" else ""}"; val p = kit.picture(name); val tall = 6.9f; val w = tall * p.regionWidth / p.regionHeight; val wob = if (struck && hit < 8f) sin(time * 60f) * .12f else 0f; val breath = 1 + sin(time * 2.2f) * .008f; val come = Interpolation.swingOut.apply(enter); val y = foeY - .5f + tall / 2 * breath - (1 - come) * 6f + lean * .35f + if (struck) .15f else 0f
+        val struck = hit > 0f; val name = "foe${foe.ordinal}${if (struck) "h" else ""}"; val p = kit.picture(name); val w = tall * p.regionWidth / p.regionHeight; val wob = if (struck && hit < 8f) sin(time * 60f) * .12f else 0f; val breath = 1 + sin(time * 2.2f) * .008f; val come = Interpolation.swingOut.apply(enter); val y = foeY - .5f + tall / 2 * breath - (1 - come) * 6f + lean * .35f + if (struck) .15f else 0f
         kit.draw(p, px + wob, y, w * (if (struck) 1.05f else 1f), tall * breath, lean * 5f + if (struck) sin(time * 23f) * 2f else sin(time * 1.4f) * .7f, if (run.ice[FOE] > 0f) ICED else Color.WHITE)
-        if (run.ice[FOE] > 0f) ui.fit("ice", px, y - .4f, 5.4f, 5.4f, alpha = min(.72f, run.ice[FOE] * 2f))
+        if (run.ice[FOE] > 0f) ui.fit("ice", px, y - .4f, tall * .78f, tall * .78f, alpha = min(.72f, run.ice[FOE] * 2f))
         // His cards from behind, as many as there are, in a wide fan that hides where the picture ends.
         val n = run.his.size; val fan = min(n, 14); val wide = min(6.4f, .62f * fan + .6f); for (k in 0 until fan) { val d = if (fan == 1) 0f else k / (fan - 1f) * 2 - 1; card(-1, px + d * wide / 2, foeY + .35f - d * d * .5f - (1 - come) * 5f, .58f, -d * 24f, false, shadow = .05f) }
         badge(px + 3.75f, foeY + .75f, n, FOE)
@@ -170,7 +172,7 @@ class Table(private val kit: Kit, private val ui: Ui, private val feel: Feel, va
         val y = ui.high - .75f; kit.draw(kit.picture("band"), ui.w / 2, ui.h - (ui.h - ui.high + 1.5f) / 2, ui.w + .6f, ui.h - ui.high + 1.5f, 0f, Ink.NIGHT, .92f); ui.title("%,d".format((shownScore + .5f).toInt()), .45f, y, .74f, Ink.PAPER, Align.left, within = 3f)
         ui.title(Words.name(foe), ui.w / 2, y + .12f, .52f, Ink.GOLD, within = 3.4f); ui.words("${run.stage + 1}번째 자리", ui.w / 2, y - .42f, .3f, Ink.CREAM); val had = Knack.entries.filter { run[it] > 0 }; for ((n, k) in had.withIndex()) if (n < 12) ui.fit("knack${k.ordinal}", .5f + n * .62f, ui.high - 1.95f, .56f, .56f)
     }
-    private fun speech() { if (talkFor <= 0f || talk.isEmpty()) return; val a = min(1f, talkFor * 5f); ui.fit("bubble", px - 2.6f, foeY + 6.2f, 4.6f, 2.3f, alpha = a); ui.words(talk, px - 2.6f, foeY + 6.25f, .38f, Ink.DARK, alpha = a, within = 3.2f) }
+    private fun speech() { if (talkFor <= 0f || talk.isEmpty()) return; val a = min(1f, talkFor * 5f); kit.draw(kit.picture("bubble"), px - 3.2f, foeY + tall - 2.05f, -3.3f, 2.6f, 0f, Color.WHITE, a); ui.words(talk, px - 3.2f, foeY + tall - 1.95f, .38f, Ink.DARK, alpha = a, within = 2.3f) }
     /** "One card!": whoever is first. */
     private fun cry() {
         if (run.last < 0 || run.phase != Phase.PLAY) return; val t = run.lastFor; kit.box(0f, 0f, ui.w, ui.h, Ink.NIGHT, .5f); val z = Interpolation.swingOut.apply(min(1f, t * 9f)) * (1 + .05f * sin(time * 26f)); val own = run.last == ME

@@ -72,7 +72,7 @@ print("\n".join(f"{n} {s} {k} KB" for n, s, k in made if "--stand-in" not in sys
 if "--sheet" in sys.argv:
     W = 1600; board = Image.new("RGB", (W, 2400), (120, 120, 110)); x = y = row = 0
     for n in dict.fromkeys(m[0] for m in made):
-        im = Image.open(OUT / f"{n}.png").convert("RGBA"); im.thumbnail((190, 190))
+        im = Image.open((ROOT / "build" if n.startswith("court-") else OUT) / f"{n}.png").convert("RGBA"); im.thumbnail((190, 190))
         if x + im.width > W: x = 0; y += row; row = 0
         board.paste(im, (x, y), im); x += im.width + 8; row = max(row, im.height + 8)
     board.crop((0, 0, W, y + row)).save(sys.argv[sys.argv.index("--sheet") + 1], quality=88)

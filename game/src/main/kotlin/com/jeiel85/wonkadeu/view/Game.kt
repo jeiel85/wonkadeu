@@ -219,7 +219,7 @@ class Game(private val host: Host) : ApplicationAdapter() {
     }
 
     // ---- Pages over the title
-    private fun page(name: String): Float { ui.cover(1f); cover("land3", .42f); val y = ui.high - .95f; ui.title(name, ui.w / 2, y, .8f); ui.round("돌아가기", .95f, y, .55f, { back() }) { x, y0, r -> kit.line(x + r * .22f, y0 + r * .42f, x - r * .24f, y0, r * .2f, Ink.PAPER); kit.line(x - r * .24f, y0, x + r * .22f, y0 - r * .42f, r * .2f, Ink.PAPER) }; return y }
+    private fun page(name: String): Float { ui.cover(1f); cover("land3", .42f); val y = ui.high - .95f; kit.box(0f, y - .85f, ui.w, ui.h - y + .85f, Ink.NIGHT, .8f); ui.title(name, ui.w / 2, y, .8f); ui.round("돌아가기", .95f, y, .55f, { back() }) { x, y0, r -> kit.line(x + r * .22f, y0 + r * .42f, x - r * .24f, y0, r * .2f, Ink.PAPER); kit.line(x - r * .24f, y0, x + r * .22f, y0 - r * .42f, r * .2f, Ink.PAPER) }; return y }
 
     /** What makes every run easier on one page, the backs of my cards on the other. */
     private fun shop() {

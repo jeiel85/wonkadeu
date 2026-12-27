@@ -17,7 +17,7 @@ object Words {
     fun name(k: Knack) = when (k) { Knack.NEAR -> "이웃 숫자"; Knack.TWOS -> "매운 2"; Knack.ACES -> "쇠주먹 A"; Knack.ICE -> "꽁꽁 J"; Knack.MARCH -> "행진하는 K"; Knack.PAD -> "두꺼운 방석"; Knack.VOICE -> "큰 목청"; Knack.FLAME -> "불붙은 손"; Knack.LIGHT -> "가벼운 손"; Knack.JOKER -> "소매 속 조커"; Knack.THORN -> "가시 3"; Knack.CALM -> "차분한 눈" }
     fun effect(k: Knack) = when (k) {
         Knack.NEAR -> "하나 크거나 작은 숫자도 낼 수 있어요"; Knack.TWOS -> "2가 한 장을 더 먹여요"; Knack.ACES -> "A가 두 장을 더 먹여요"; Knack.ICE -> "J에 상대가 더 오래 얼어요"; Knack.MARCH -> "K가 한 장을 더 데리고 나가요"; Knack.PAD -> "맞을 때 한 장을 덜 먹어요"
-        Knack.VOICE -> "상대가 '원카드'를 늦게 외쳐요"; Knack.FLAME -> "다섯 장을 잇달아 낼 때마다 상대가 한 장 먹어요"; Knack.LIGHT -> "한 장 적게 들고 시작해요"; Knack.JOKER -> "조커 한 장을 들고 시작해요"; Knack.THORN -> "3으로 막으면 절반을 되돌려 줘요"; Knack.CALM -> "잘못 내도 벌이 없어요"
+        Knack.VOICE -> "상대가 '원카드'를 늦게 외쳐요"; Knack.FLAME -> "5연타마다 상대가 한 장 먹어요"; Knack.LIGHT -> "한 장 적게 들고 시작해요"; Knack.JOKER -> "조커 한 장을 들고 시작해요"; Knack.THORN -> "3으로 막으면 절반을 되돌려 줘요"; Knack.CALM -> "잘못 내도 벌이 없어요"
     }
     fun name(g: Gear) = when (g) { Gear.WRIST -> "손목 밴드"; Gear.GLOVE -> "목장갑"; Gear.BALM -> "호랑이 연고"; Gear.PURSE -> "개구리 지갑" }
     fun effect(g: Gear, l: Int) = when (g) { Gear.WRIST -> "${l}장 적게 들고 시작해요"; Gear.GLOVE -> "막을 시간이 ${"%.2f".format(java.util.Locale.ROOT, .25f * l).trimEnd('0').trimEnd('.')}초 길어요"; Gear.BALM -> "잘못 낸 손이 ${15 * l}% 빨리 풀려요"; Gear.PURSE -> "딱지를 ${20 * l}% 더 받아요" }
