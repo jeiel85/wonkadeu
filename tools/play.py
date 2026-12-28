@@ -81,7 +81,8 @@ def lose(then="LOST"):
     while (r := run())["phase"] in ("READY", "PLAY"):
         n += 1; assert n < 900, "a table that cannot be lost: " + last("run")
         if r["phase"] == "READY" or r["lock"] or r["bomb"] or r["last"] >= 0: time.sleep(.15); continue
-        bad = [c for c in r["cards"] if not c[3]]; tap(bad[0][1:3] if bad else r["deck"]); time.sleep(.1)
+        # (Every other time a card is taken: who has learned that a wrong touch costs nothing is never buried by wrong touches alone.)
+        bad = [c for c in r["cards"] if not c[3]]; tap(bad[0][1:3] if bad and n % 2 else r["deck"]); time.sleep(.1)
     assert r["phase"] == "LOST", last("run"); say(last("run")[:80]); screen(f"PLAY {then}", 40)
 def kept(name): m = re.search(rf'name="{name}">([^<]*)<', sh(f"run-as {PKG} cat shared_prefs/slap.xml", ok=False)); return m and m[1]
 def crashed(): return re.search(r"FATAL EXCEPTION.*|signal \d+ \(SIG.*|ANR in com\.jeiel85.*", adb("logcat", "-d", "-b", "main,crash,system", "-t", "3000"))
@@ -115,7 +116,7 @@ def game():
     else: fail("the first table was lost four times")
     shot("won"); assert run()["mine"] == 0 or run()["his"] >= 20, last("run"); assert run()["score"] > 0, last("run")
     # Won: something to learn, then the next table.
-    screen("PLAY PICK", 60); time.sleep(.6); shot("pick"); press(next(n for n in places() if n.startswith("익히기"))); until("it to be learned", lambda: not any(n.startswith("익히기") for n in places()), 8); shot("picked")
+    screen("PLAY PICK", 60); time.sleep(.6); shot("pick"); learned = next(n for n in places() if n.startswith("익히기")); say(learned); press(learned); until("it to be learned", lambda: not any(n.startswith("익히기") for n in places()), 8); shot("picked")
     sh("input keyevent 4"); screen("PLAY PAUSE"); press("계속하기"); screen("PLAY PICK", 10); press("다음 자리"); screen("PLAY NONE"); until("the next table", lambda: run()["table"] == 1 and run()["phase"] == "PLAY", 30); time.sleep(2); shot("table2")
     lose(); time.sleep(.6); shot("lost")
     # Going on for an ad, if one came (that is up to the network): the test ad is watched, closed, and the table goes on.
