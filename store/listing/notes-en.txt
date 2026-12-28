@@ -1,1 +1,2 @@
 Your run is now kept. If the game is closed while you take a call or use another app, "이어 하기" (Continue) on the title brings back both hands of cards and your skills, beginning with the start signal.
+Touching the screen just as a run ends no longer presses a button or opens an ad on the next screen.
