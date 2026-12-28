@@ -104,7 +104,7 @@ class Table(private val kit: Kit, private val ui: Ui, private val feel: Feel, va
             is Event.Last -> { cryX = ui.w * (.27f + dice.nextInt(3) * .23f); cryY = ui.h * (.27f + dice.nextInt(3) * .11f); feel.sound("last"); feel.knock(40, .8f) }
             is Event.Shouted -> { val me = e.who == ME; feel.sound(if (me) "shout" else "late"); feel.knock(if (me) 90 else 60, 1f); shake = max(shake, .5f); if (me) bits.strips(cryX, cryY, 14, .8f, 9f); say(if (me) (if (e.owner == ME) "원카드!" else "원카드! 딱 걸렸어요") else if (e.owner == ME) "먼저 외쳤어요!" else "상대가 외쳤어요", if (me) Ink.RED else Ink.DARK, 1f) }
             is Event.Tricked -> tricked(e)
-            is Event.Won -> { slow = .5f; feel.sound("won"); feel.knock(200, 1f); hit = 9f; stop = .12f; shake = 1f; say(if (e.buried) "카드에 파묻었다!" else "손 털었다!", Ink.RED, 2.4f); bits.strips(px, ui.h * .5f, 60, 4.5f, 15f); bits.word("+%,d".format(e.points), px, py + 3f, .8f, Ink.GOLD, 1.4f) }
+            is Event.Won -> { slow = .5f; feel.sound("won"); feel.knock(200, 1f); hit = 9f; stop = .12f; shake = 1f; say(if (e.buried) "카드에 파묻었다!" else "손 털었다!", Ink.RED, 2.4f); bits.strips(px, ui.h * .5f, 60, 4.5f, 15f); bits.word("+" + commas(e.points), px, py + 3f, .8f, Ink.GOLD, 1.4f) }
             is Event.Lost -> { feel.sound("lost"); feel.knock(260, .8f); shake = .9f; say(if (e.buried) "카드에 파묻혔어요" else "${Words.name(foe)} 승", Ink.DARK, 2.4f); if (e.buried) repeat(26) { val x = dice.nextFloat() * ui.w; send(0, x, ui.h + 3f, 0f, x, handY + dice.nextFloat() * 6f, dice.nextFloat() * 300f, .5f, it * .03f, face = false) { pile += Lying(-1, x - px, handY + dice.nextFloat() * 5f - py, dice.nextFloat() * 360f) } } }
         }
     }
@@ -169,7 +169,7 @@ class Table(private val kit: Kit, private val ui: Ui, private val feel: Feel, va
     /** The screen's edge turns red while an attack comes at me. */
     private fun alarm() { if (run.bomb == 0 || run.on != ME) return; val a = .25f + .25f * abs(sin(time * 13f)); for ((x, y, w) in listOf(Triple(0f, ui.h / 2, 90f), Triple(ui.w, ui.h / 2, -90f))) kit.draw(kit.fade, x + if (w > 0) .9f else -.9f, y, ui.h, 1.8f, w + 180f, Ink.RED, a); ui.title(if (run.mine.take(shown).any(run::can)) "받아쳐요!" else "으악!", px, handY + 2.55f, .8f * (1 + .06f * sin(time * 20f)), Ink.RED, shade = Ink.PAPER) }
     private fun head() {
-        val y = ui.high - .75f; kit.draw(kit.picture("band"), ui.w / 2, ui.h - (ui.h - ui.high + 1.5f) / 2, ui.w + .6f, ui.h - ui.high + 1.5f, 0f, Ink.NIGHT, .92f); ui.title("%,d".format((shownScore + .5f).toInt()), .45f, y, .74f, Ink.PAPER, Align.left, within = 3f)
+        val y = ui.high - .75f; kit.draw(kit.picture("band"), ui.w / 2, ui.h - (ui.h - ui.high + 1.5f) / 2, ui.w + .6f, ui.h - ui.high + 1.5f, 0f, Ink.NIGHT, .92f); ui.title(commas((shownScore + .5f).toInt()), .45f, y, .74f, Ink.PAPER, Align.left, within = 3f)
         ui.title(Words.name(foe), ui.w / 2, y + .12f, .52f, Ink.GOLD, within = 3.4f); ui.words("${run.stage + 1}번째 자리", ui.w / 2, y - .42f, .3f, Ink.CREAM); val had = Knack.entries.filter { run[it] > 0 }; for ((n, k) in had.withIndex()) if (n < 12) ui.fit("knack${k.ordinal}", .5f + n * .62f, ui.high - 1.95f, .56f, .56f)
     }
     private fun speech() { if (talkFor <= 0f || talk.isEmpty()) return; val a = min(1f, talkFor * 5f); kit.draw(kit.picture("bubble"), px - 3.2f, foeY + tall - 2.05f, -3.3f, 2.6f, 0f, Color.WHITE, a); ui.words(talk, px - 3.2f, foeY + tall - 1.95f, .38f, Ink.DARK, alpha = a, within = 2.3f) }
