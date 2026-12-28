@@ -3,7 +3,10 @@ package com.jeiel85.wonkadeu.view
 import com.jeiel85.wonkadeu.core.Back
 import com.jeiel85.wonkadeu.core.Foe
 import com.jeiel85.wonkadeu.core.Gear
+import com.jeiel85.wonkadeu.core.Goal
 import com.jeiel85.wonkadeu.core.Knack
+import com.jeiel85.wonkadeu.core.Rule
+import com.jeiel85.wonkadeu.core.Watch
 
 /** Names and what things do, in Korean. */
 object Words {
@@ -19,6 +22,15 @@ object Words {
         Knack.NEAR -> "하나 크거나 작은 숫자도 낼 수 있어요"; Knack.TWOS -> "2가 한 장을 더 먹여요"; Knack.ACES -> "A가 두 장을 더 먹여요"; Knack.ICE -> "J에 상대가 더 오래 얼어요"; Knack.MARCH -> "K가 한 장을 더 데리고 나가요"; Knack.PAD -> "맞을 때 한 장을 덜 먹어요"
         Knack.VOICE -> "상대가 '원카드'를 늦게 외쳐요"; Knack.FLAME -> "5연타마다 상대가 한 장 먹어요"; Knack.LIGHT -> "한 장 적게 들고 시작해요"; Knack.JOKER -> "조커 한 장을 들고 시작해요"; Knack.THORN -> "3으로 막으면 절반을 되돌려 줘요"; Knack.CALM -> "잘못 내도 벌이 없어요"
     }
+    fun goal(g: Goal) = when (g) {
+        Goal.CARD_20 -> "카드 ${g.need}장 내기"; Goal.CHAIN_4, Goal.CHAIN_7, Goal.CHAIN_12 -> "${g.need}연타 이어 가기"; Goal.FEED_5, Goal.FEED_40 -> "공격으로 카드 ${g.need}장 먹이기"; Goal.BIG_7, Goal.BIG_12 -> "한 번에 ${g.need}장 먹이기"
+        Goal.WIN_1, Goal.WIN_2, Goal.WIN_4, Goal.WIN_6, Goal.WIN_8, Goal.WIN_12 -> "한 판에 ${g.need}명 이기기"; Goal.SCORE_3 -> "한 판에 ${commas(g.need)}점"; Goal.SHOUT_1 -> "상대의 '원카드'를 먼저 외치기"; Goal.SHOUT_5 -> "한 판에 상대보다 먼저 '원카드' ${g.need}번"
+        Goal.FREEZE_3 -> "J로 상대를 ${g.need}번 얼리기"; Goal.BLOCK_2 -> "3으로 공격 ${g.need}번 막기"; Goal.SEND_5 -> "Q로 카드 ${g.need}장 떠넘기기"; Goal.MARCH_15 -> "K가 카드 ${g.need}장 데리고 나가기"; Goal.JOKER_2 -> "조커 ${g.need}장 내기"
+        Goal.CLEAN_1 -> "잘못 내지 않고 한 명 이기기"; Goal.CLEAN_3 -> "한 판에 잘못 내지 않고 ${g.need}명 이기기"; Goal.RALLY_3, Goal.RALLY_5 -> "공격을 ${g.need}번 주고받기"; Goal.QUICK_1 -> "${Watch.SOON.toInt()}초 안에 한 명 이기기"
+        Goal.RULE_2 -> "별난 자리에서 ${g.need}명 이기기"; Goal.BACKS_3 -> "카드 뒷면 ${g.need}벌 모으기"; Goal.MET_8 -> "동네 사람 ${g.need}명 이겨 보기"
+    }
+    fun name(r: Rule) = when (r) { Rule.PLAIN -> ""; Rule.STAIRS -> "계단 판"; Rule.HOT -> "불난 판"; Rule.SHORT -> "짧은 판" }
+    fun effect(r: Rule) = when (r) { Rule.PLAIN -> ""; Rule.STAIRS -> "둘 다 하나 크거나 작은 숫자도 내요"; Rule.HOT -> "공격마다 한 장씩 더 먹여요"; Rule.SHORT -> "둘 다 다섯 장으로 시작해요" }
     fun name(g: Gear) = when (g) { Gear.WRIST -> "손목 밴드"; Gear.GLOVE -> "목장갑"; Gear.BALM -> "호랑이 연고"; Gear.PURSE -> "개구리 지갑" }
     fun effect(g: Gear, l: Int) = when (g) { Gear.WRIST -> "${l}장 적게 들고 시작해요"; Gear.GLOVE -> "막을 시간이 ${"%.2f".format(java.util.Locale.ROOT, .25f * l).trimEnd('0').trimEnd('.')}초 길어요"; Gear.BALM -> "잘못 낸 손이 ${15 * l}% 빨리 풀려요"; Gear.PURSE -> "딱지를 ${20 * l}% 더 받아요" }
     fun name(b: Back) = when (b) { Back.PLAIN -> "빨강 그물"; Back.TIGER -> "호랑이"; Back.SNOW -> "눈꽃"; Back.DRUM -> "북"; Back.WAVE -> "파도"; Back.MOON -> "달토끼" }

@@ -33,6 +33,10 @@ object Rules {
     /** When neither has a card that fits, a new one is turned after so long. */
     const val STALL = .9f
     const val READY = 1.6f
+    /** From this table on (0 is the first) some have a rule of their own; so much longer it is read. */
+    const val ODD = 3
+    const val READ = .9f
+    const val FEW = 5
     /** For having forgotten to shout: so many cards. */
     const val SHOUT = 2
     const val SHOUT_FOE = 3
@@ -58,6 +62,9 @@ enum class Knack(val most: Int) {
     /** A three throws half of the attack back. */ THORN(1),
     /** A wrong touch costs nothing. */ CALM(1);
 }
+
+/** What is special about a table, from the fourth on, for both: numbers beside each other fit, attacks give one more, few cards to begin with. */
+enum class Rule { PLAIN, STAIRS, HOT, SHORT }
 
 /** What a person at the table does besides playing. */
 enum class Trick { NONE, /** Nods off now and then. */ NAP, /** Talks, and what is said covers the pile for a moment. */ CHAT, /** Breaks a board: my hand is numb for a moment. */ CHOP, /** Turns one of my cards over for a while. */ HIDE, /** Slips a card into my hand. */ SLIP, /** Numbers beside each other fit for this one. */ COUNT, /** Swaps the best of my cards for one of its own. */ PAW }

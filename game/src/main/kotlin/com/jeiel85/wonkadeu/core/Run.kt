@@ -44,6 +44,11 @@ class Run(val seed: Int, private val gear: IntArray = IntArray(Gear.entries.size
     var stage = 0; private set
     val foe get() = Foe.entries[stage % Foe.entries.size]
     val lap get() = stage / Foe.entries.size
+    /** The rule of a table: always the same for the same run, never the same twice running. */
+    fun rule(at: Int): Rule = drawn(at).takeIf { it == Rule.PLAIN || it != drawn(at - 1) } ?: Rule.PLAIN
+    private fun drawn(at: Int) = if (at < Rules.ODD) Rule.PLAIN else when (Random(seed * 53 + at).nextInt(5)) { 0 -> Rule.STAIRS; 1 -> Rule.HOT; 2 -> Rule.SHORT; else -> Rule.PLAIN }
+    val rule get() = rule(stage)
+    private val near get() = this[Knack.NEAR] > 0 || rule == Rule.STAIRS
     var phase = Phase.READY; private set
     /** The cards of both; the first of them lie open. (The other's are only seen from behind.) */
     val hands = arrayOf(ArrayList<Int>(), ArrayList<Int>())
@@ -94,11 +99,11 @@ class Run(val seed: Int, private val gear: IntArray = IntArray(Gear.entries.size
     private fun table() {
         deck.clear(); deck += (0 until 54).shuffled(rng); pile.clear(); hands.forEach { it.clear() }
         fun take(rank: Int, side: Int) { val c = deck.firstOrNull { if (rank == 13) Card.joker(it) else Card.rank(it) == rank } ?: return; deck.remove(c); hands[side].add(min(hands[side].size, rng.nextInt(4)), c) }
-        repeat(max(4, Rules.CARDS + 4 * lap - this[Knack.LIGHT] - g(Gear.WRIST))) { mine += deck.removeAt(0) }; repeat(foe.cards) { his += deck.removeAt(0) }
+        val few = if (rule == Rule.SHORT) Rules.FEW else 99; repeat(min(few, max(4, Rules.CARDS + 4 * lap - this[Knack.LIGHT] - g(Gear.WRIST)))) { mine += deck.removeAt(0) }; repeat(min(few, foe.cards)) { his += deck.removeAt(0) }
         repeat(this[Knack.JOKER]) { take(13, ME); if (mine.size > 5) deck += mine.removeAt(mine.lastIndex) }; for (b in foe.bring) { take(b, FOE); deck += his.removeAt(his.lastIndex) }
         // The first card is a plain one.
         val f = deck.indexOfFirst { Card.rank(it) in 3..9 && Card.rank(it) != Card.SEVEN }; pile += deck.removeAt(f)
-        open = Rules.OPEN; wild = false; before = -1; since = 9f; bomb = 0; on = -1; rally = 0; ice.fill(0f); lock = 0f; last = -1; hidden.fill(0f); covered = 0f; asleep = 0f; tricked = foe.every * .7f; think = pace * 1.2f; stall = 0f; wait = Rules.READY; chain = 0; chainFor = 0f; phase = Phase.READY
+        open = Rules.OPEN; wild = false; before = -1; since = 9f; bomb = 0; on = -1; rally = 0; ice.fill(0f); lock = 0f; last = -1; hidden.fill(0f); covered = 0f; asleep = 0f; tricked = foe.every * .7f; think = pace * 1.2f; stall = 0f; wait = Rules.READY + if (rule == Rule.PLAIN) 0f else Rules.READ; chain = 0; chainFor = 0f; phase = Phase.READY
     }
 
     // ---- What fits
@@ -106,8 +111,8 @@ class Run(val seed: Int, private val gear: IntArray = IntArray(Gear.entries.size
     /** An attack is answered by a card that is as strong as the last one or stronger, or stopped by a three. */
     private fun answers(c: Int) = Card.rank(c) == Card.THREE || Rules.attack(c) >= Rules.attack(top)
     /** Whether this card of mine may be laid now. */
-    fun can(c: Int) = if (bomb > 0) on == ME && answers(c) else fits(c, top, wild, this[Knack.NEAR] > 0) || since < Rules.BLINK && before >= 0 && fits(c, before, beforeWild, this[Knack.NEAR] > 0)
-    private fun foeCan(c: Int) = if (bomb > 0) on == FOE && answers(c) else fits(c, top, wild, foe.trick == Trick.COUNT)
+    fun can(c: Int) = if (bomb > 0) on == ME && answers(c) else fits(c, top, wild, near) || since < Rules.BLINK && before >= 0 && fits(c, before, beforeWild, near)
+    private fun foeCan(c: Int) = if (bomb > 0) on == FOE && answers(c) else fits(c, top, wild, foe.trick == Trick.COUNT || rule == Rule.STAIRS)
     private fun shown(side: Int) = hands[side].take(if (side == ME) open else Rules.OPEN)
     /** Whether I can do anything now but take a card. */
     val stuck get() = bomb == 0 && last < 0 && shown(ME).none(::can)
@@ -148,7 +153,7 @@ class Run(val seed: Int, private val gear: IntArray = IntArray(Gear.entries.size
         if (who == ME && this[Knack.FLAME] > 0 && chain > 0 && chain % 5 == 0) give(FOE, this[Knack.FLAME], Why.FLAME)
         counted(who)
     }
-    private fun extra(who: Int, rank: Int) = if (who != ME) lap else if (rank == Card.TWO) this[Knack.TWOS] else if (rank == Card.ACE) 2 * this[Knack.ACES] else 0
+    private fun extra(who: Int, rank: Int) = (if (rule == Rule.HOT) 1 else 0) + if (who != ME) lap else if (rank == Card.TWO) this[Knack.TWOS] else if (rank == Card.ACE) 2 * this[Knack.ACES] else 0
     /** A queen sends another card of the same hand over to the other. (Not the last one.) */
     private fun hand(who: Int) { val from = hands[who]; if (from.size < 2) return; val i = if (from.size > (if (who == ME) open else Rules.OPEN)) from.lastIndex else rng.nextInt(from.size); val c = from.removeAt(i); if (who == ME && i < open) { hidden[i] = 0f; settle(i) }; hands[1 - who] += c; events += Event.Sent(who, c); if (hands[1 - who].size >= Rules.MOST) over(who, true) }
     /** A king takes the next cards of its suit along. */

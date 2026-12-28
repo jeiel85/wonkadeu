@@ -46,4 +46,32 @@ class SaveTest {
         fun with(i: Int, v: String) = p.toMutableList().also { it[i] = v }.joinToString(";")
         for (bad in listOf("", "x", "$good;1", with(0, "2"), with(2, "99"), with(3, "-1"), with(4, "9"), with(5, "0"), with(5, "99"), with(6, "2"), with(7, "3"), with(7, "99"), with(10, "0"), with(13, "-5"), with(18, "0,0"), with(18, p[18].replaceFirst("0", "9")), with(19, p[19] + ",0"), with(20, ""), with(20, p[20] + ",3"), with(23, ""), with(22, p[22].substringAfter(",")))) assertNull(bad, Run.read(bad))
     }
+
+    @Test fun `goals are counted, paid once, and make room for the next`() {
+        val g = Goals(); val all = Goal.entries; assertEquals(all.take(Goals.OPEN), (0 until Goals.OPEN).map { g[it] })
+        fun open(s: Sort): Int { while (true) { val i = (0 until Goals.OPEN).firstOrNull { g[it]?.sort == s && g[it]!!.need > 2 }; if (i != null) return i; g.skip((0 until Goals.OPEN).first { g[it] != null }) } }
+        val i = open(Sort.ALL); val a = g[i]!!; g.add(a, a.need - 1); assertEquals(a.need - 1, g.far(i)); assertTrue("skipping pays nothing", g.fresh.isEmpty()); g.add(a); assertEquals(listOf(a), g.fresh.toList()); g.add(a, 50); assertEquals("only once", 1, g.fresh.size); assertEquals("stays until the run is over", a, g[i])
+        val closed = all.last(); g.top(closed, closed.need); assertFalse("one that is not open does not count", g.has(closed)); g.begin(); assertNotEquals(a, g[i]); assertEquals(0, g.far(i)); assertTrue(g.turn().isEmpty())
+        val j = open(Sort.RUN); val b = g[j]!!; g.top(b, 2); g.top(b, 1); assertEquals(2, g.far(j)); g.begin(); assertEquals("anew in every run", 0, g.far(j)); g.fail(b); g.top(b, b.need); assertFalse("given away in this run", g.has(b)); assertEquals(-1, Goals(g.line).far(j)); g.begin(); g.top(b, b.need); assertTrue(g.has(b))
+        val k = open(Sort.ONCE); val c = g[k]!!; g.top(c, c.need - 1); g.begin(); assertEquals("the most at a time stays", c.need - 1, g.far(k))
+    }
+    @Test fun `goals are kept, and a line of them that makes no sense is not believed`() {
+        val g = Goals(); val a = g[0]!!; val b = g[1]!!; g.top(a, a.need - 1); g.top(b, b.need); val again = Goals(g.line); assertEquals(g.line, again.line); assertTrue(again.has(b)); assertEquals(a.need - 1, again.far(0)); assertEquals(1, again.finished)
+        val none = Goals().line; val p = g.line.split(";"); for (bad in listOf("", "x", "2;" + p.drop(1).joinToString(";"), g.line + ";1", "1;1,1;${p[2]};${p[3]}", "1;${p[1]};0,0,1;${p[3]}", "1;${p[1]};0,1,99;${p[3]}", "1;${p[1]};${p[2]};0,-2,0", "1;${p[1]};${p[2]};0,0")) assertEquals("read: $bad", none, Goals(bad).line)
+        val more = Goals("1;${p[1]};${p[2]};999999,${p[3].split(",").drop(1).joinToString(",")}"); assertEquals("asked for less than it was", a.need - 1, more.far(0)); assertFalse(more.has(a))
+        while (!g.all) g.skip((0 until Goals.OPEN).first { g[it] != null }); val end = Goals(g.line); assertTrue(end.all); assertNull(end[0]); assertEquals(Goal.entries.size, end.finished); end.begin(); assertNull(end[0]); g.wipe(); assertEquals(none, g.line)
+        assertEquals("each has words of its own", Goal.entries.size, Goal.entries.map(Words::goal).toSet().size)
+    }
+
+    @Test fun `the first goals come at once, the last ones only to who has learned to play`() {
+        val new = (1..3).toList().parallelStream().map { w -> ArrayList<Int>().also { career(Bot.CASUAL, w, 4) { _, g, _ -> it += g.finished } } }.toList(); assertTrue("something in the first run: $new", new.all { it[0] >= 1 }); assertTrue("$new", new.sumOf { it.last() } >= 12); assertTrue("not all at once $new", new.all { it.last() < Goal.entries.size / 2 })
+    }
+
+    @Test fun `every kind of table comes from the fourth on, never twice running, and does what it says`() {
+        val met = HashSet<Rule>(); for (seed in 1..60) { val r = Run(seed); var was = Rule.PLAIN; for (s in 0..14) { val d = r.rule(s); if (s < Rules.ODD) assertEquals(Rule.PLAIN, d); if (d != Rule.PLAIN) assertTrue("$d twice", d != was); was = d; met += d } }; assertEquals(Rule.entries.toSet(), met)
+        fun on(k: Rule): Run { for (seed in 1..999) { val r = Run(seed); if (r.rule(4) == k) { r.skip(4); assertEquals(k, r.rule); return r } }; error("none") }
+        on(Rule.SHORT).let { assertEquals(Rules.FEW, it.mine.size); assertEquals(Rules.FEW, it.his.size) }; on(Rule.PLAIN).let { assertEquals(Rules.CARDS, it.mine.size) }
+        fun fits(r: Run) = (0 until 52).count { r.can(it) }
+        assertTrue(fits(on(Rule.STAIRS)) > fits(on(Rule.PLAIN)))
+    }
 }

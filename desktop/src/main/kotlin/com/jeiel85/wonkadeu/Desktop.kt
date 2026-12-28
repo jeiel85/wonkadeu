@@ -57,7 +57,7 @@ private fun film(out: String, seed: Int, from: Float, until: Float, every: Float
 }
 
 private fun pages(out: String, config: Lwjgl3ApplicationConfiguration) {
-    val host = Bare("0.3.0").also { it.write("save", "2;18450;4;9;214;0,1,2,1;1,1,0,0,0,0;1;6,5,3,1,0,0,0,0,0,0,0,0") }
+    val host = Bare("0.3.0").also { it.write("save", "2;18450;4;9;214;0,1,2,1;1,1,0,0,0,0;1;6,5,3,1,0,0,0,0,0,0,0,0"); it.write("goals", "1;1,1,1,1,1,0,1,0,0" + ",0".repeat(21) + ";5,7,8;1,1,0") }
     val game = Game(host).also { it.tick = 1f / 60; it.wide = WIDE; it.tall = TALL; it.seed = 11 }
     Lwjgl3Application(object : ApplicationListener by game {
         override fun render() {
@@ -65,10 +65,12 @@ private fun pages(out: String, config: Lwjgl3ApplicationConfiguration) {
             fun wait(s: Float, play: Boolean = false) { var t = 0f; while (t < s) { if (play) hand.step(1f / 60); buffer.begin(); game.render(); buffer.end(); t += 1f / 60 } }
             fun shot(name: String, after: Float = 1f) { wait(after); shoot(buffer, "$out/%02d-$name.png".format(n++)) }
             shot("logo", .7f); wait(2.4f); shot("title"); game.show(Over.SHOP); shot("gear", .3f); game.ui.tap("카드 뒷면"); shot("backs", .3f)
-            for (o in listOf(Over.BOOK, Over.SETTINGS, Over.HOW, Over.CREDITS, Over.WIPE)) { game.show(o); shot(o.name.lowercase(), .3f) }
+            for (o in listOf(Over.GOALS, Over.BOOK, Over.SETTINGS, Over.HOW, Over.CREDITS, Over.WIPE)) { game.show(o); shot(o.name.lowercase(), .3f) }
             game.show(Over.NONE); wait(.1f); game.ui.tap("게임 시작"); wait(4f, true); game.show(Over.PAUSE); shot("pause", .3f); game.show(Over.NONE)
             val run = game.table!!.run; var t = 0f; while (game.over != Over.PICK && !run.lost && t < 120f) { wait(.25f, true); t += .25f }; shot("pick", .8f)
-            if (run.phase == Phase.WON) run.next(); game.table!!.meet(); game.show(Over.NONE); while (!run.lost && run.phase != Phase.WON) run.step(1f / 60); wait(3f); shot("lost", .8f); game.ui.tap("끝내기"); shot("result", 1.6f); println("$n pages"); buffer.dispose(); Gdx.app.exit()
+            if (run.phase == Phase.WON) run.next(); game.table!!.meet(); game.show(Over.NONE); while (!run.lost && run.phase != Phase.WON) run.step(1f / 60); wait(3f); shot("lost", .8f); game.ui.tap("끝내기"); shot("result", 1.6f)
+            // A table with a rule of its own, as it is announced.
+            game.seed = (1..999).first { com.jeiel85.wonkadeu.core.Run(it).rule(4) == com.jeiel85.wonkadeu.core.Rule.STAIRS }; game.start(); hand.reach(4); shot("rule", .9f); println("$n pages"); buffer.dispose(); Gdx.app.exit()
         }
     }, config)
 }

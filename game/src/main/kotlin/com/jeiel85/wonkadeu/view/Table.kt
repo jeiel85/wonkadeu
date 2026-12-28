@@ -11,6 +11,7 @@ import com.jeiel85.wonkadeu.core.Foe
 import com.jeiel85.wonkadeu.core.Knack
 import com.jeiel85.wonkadeu.core.ME
 import com.jeiel85.wonkadeu.core.Phase
+import com.jeiel85.wonkadeu.core.Rule
 import com.jeiel85.wonkadeu.core.Rules
 import com.jeiel85.wonkadeu.core.Run
 import com.jeiel85.wonkadeu.core.Trick
@@ -79,7 +80,9 @@ class Table(private val kit: Kit, private val ui: Ui, private val feel: Feel, va
     }
 
     // ---- What happens
-    private fun see() { if (run.events.isEmpty()) return; val all = run.events.toList(); run.events.clear(); for (e in all) show(e) }
+    /** Whoever else wants to know what happens (the goals). */
+    var seen: (Event) -> Unit = {}
+    private fun see() { if (run.events.isEmpty()) return; val all = run.events.toList(); run.events.clear(); for (e in all) { seen(e); show(e) } }
     private fun say(t: String, color: Color, long: Float = 1f) { sign = t; signFor = long; signColor = color }
     private fun send(card: Int, x0: Float, y0: Float, t0: Float, x1: Float, y1: Float, t1: Float, long: Float, late: Float = 0f, hand: Int = -1, face: Boolean = true, s0: Float = 1f, s1: Float = 1f, then: () -> Unit = {}) { flies += Fly(card, x0, y0, t0, x1, y1, t1, long, s0, s1, late, hand, face, then) }
     private fun show(e: Event) {
@@ -170,7 +173,7 @@ class Table(private val kit: Kit, private val ui: Ui, private val feel: Feel, va
     private fun alarm() { if (run.bomb == 0 || run.on != ME) return; val a = .25f + .25f * abs(sin(time * 13f)); for ((x, y, w) in listOf(Triple(0f, ui.h / 2, 90f), Triple(ui.w, ui.h / 2, -90f))) kit.draw(kit.fade, x + if (w > 0) .9f else -.9f, y, ui.h, 1.8f, w + 180f, Ink.RED, a); ui.title(if (run.mine.take(shown).any(run::can)) "받아쳐요!" else "으악!", px, handY + 2.55f, .8f * (1 + .06f * sin(time * 20f)), Ink.RED, shade = Ink.PAPER) }
     private fun head() {
         val y = ui.high - .75f; kit.draw(kit.picture("band"), ui.w / 2, ui.h - (ui.h - ui.high + 1.5f) / 2, ui.w + .6f, ui.h - ui.high + 1.5f, 0f, Ink.NIGHT, .92f); ui.title(commas((shownScore + .5f).toInt()), .45f, y, .74f, Ink.PAPER, Align.left, within = 3f)
-        ui.title(Words.name(foe), ui.w / 2, y + .12f, .52f, Ink.GOLD, within = 3.4f); ui.words("${run.stage + 1}번째 자리", ui.w / 2, y - .42f, .3f, Ink.CREAM); val had = Knack.entries.filter { run[it] > 0 }; for ((n, k) in had.withIndex()) if (n < 12) ui.fit("knack${k.ordinal}", .5f + n * .62f, ui.high - 1.95f, .56f, .56f)
+        ui.title(Words.name(foe), ui.w / 2, y + .12f, .52f, Ink.GOLD, within = 3.4f); ui.words("${run.stage + 1}번째 자리" + if (run.rule == Rule.PLAIN) "" else " · ${Words.name(run.rule)}", ui.w / 2, y - .42f, .3f, if (run.rule == Rule.PLAIN) Ink.CREAM else Ink.GOLD); val had = Knack.entries.filter { run[it] > 0 }; for ((n, k) in had.withIndex()) if (n < 12) ui.fit("knack${k.ordinal}", .5f + n * .62f, ui.high - 1.95f, .56f, .56f)
     }
     private fun speech() { if (talkFor <= 0f || talk.isEmpty()) return; val a = min(1f, talkFor * 5f); kit.draw(kit.picture("bubble"), px - 3.2f, foeY + tall - 2.05f, -3.3f, 2.6f, 0f, Color.WHITE, a); ui.words(talk, px - 3.2f, foeY + tall - 1.95f, .38f, Ink.DARK, alpha = a, within = 2.3f) }
     /** "One card!": whoever is first. */
@@ -182,7 +185,8 @@ class Table(private val kit: Kit, private val ui: Ui, private val feel: Feel, va
     /** The finger on "one card!" counts when it comes down. */
     fun shout(x: Float, y: Float): Boolean { if (run.last < 0 || kotlin.math.hypot(x - cryX, y - cryY) > 2.3f) return false; run.shout(); see(); return true }
     private fun sign() { val y = ui.h * .345f; val a = min(1f, signFor * 5f); val z = Interpolation.swingOut.apply(min(1f, (2.4f - min(2.4f, signFor)) * 4f + .5f)); kit.draw(kit.picture("bar"), px + .1f, y - .16f, 8.4f * z, 1.9f * z, -2f, Ink.NIGHT, .6f * a); kit.draw(kit.picture("bar"), px, y, 8.4f * z, 1.9f * z, -2f, signColor, a); ui.title(sign, px, y, .95f * z, Ink.PAPER, alpha = a, within = 7.4f) }
-    private fun ready() { val c = px; ui.panel(c, ui.h * .345f, 8.6f, 2.3f, Ink.CREAM); ui.title(Words.name(foe), c, ui.h * .345f + .45f, .8f, Ink.DARK, within = 7.6f); ui.words(Words.trick(foe), c, ui.h * .345f - .5f, .44f, Ink.RED, within = 7.8f) }
+    private fun ready() { val c = px; ui.panel(c, ui.h * .345f, 8.6f, 2.3f, Ink.CREAM); ui.title(Words.name(foe), c, ui.h * .345f + .45f, .8f, Ink.DARK, within = 7.6f); ui.words(Words.trick(foe), c, ui.h * .345f - .5f, .44f, Ink.RED, within = 7.8f)
+        if (run.rule != Rule.PLAIN) { val y = ui.h * .345f - 2.2f; ui.panel(c, y, 8.6f, 1.75f, Ink.GOLD); ui.title(Words.name(run.rule), c, y + .3f, .6f, Ink.DARK); ui.words(Words.effect(run.rule), c, y - .35f, .4f, Ink.DARK, within = 7.8f) } }
     /** What the first table has to say. */
     private fun teach() { if (run.stage > 0 || run.phase != Phase.PLAY || run.last >= 0 || signFor > 0f) return; val t = if (run.bomb > 0) (if (run.on == ME) "공격 카드나 3으로 받아쳐요" else "숫자만큼 카드를 먹여요") else if (run.stuck) "낼 것이 없으면 더미를 눌러 한 장 먹어요" else if (run.time < 9f) "바닥과 무늬나 숫자가 같은 카드를 눌러요" else if (run.time < 17f) "차례는 없어요. 먼저 내는 사람이 임자예요" else return; val y = handY + 2.75f; ui.panel(px + .5f, y, 8.2f, 1.05f, Ink.CREAM); ui.words(t, px + .5f, y, .42f, Ink.DARK, within = 7.4f) }
     /** The middle of what can be seen of a card: its right part lies under the next one. */
