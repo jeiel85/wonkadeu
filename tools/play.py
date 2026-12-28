@@ -120,7 +120,7 @@ def game():
     sh("input keyevent 4"); screen("PLAY PAUSE"); press("계속하기"); screen("PLAY PICK", 10); press("다음 자리"); screen("PLAY NONE"); until("the next table", lambda: run()["table"] == 1 and run()["phase"] == "PLAY", 30); time.sleep(2); shot("table2")
     # Another app comes to the front and the system closes the game: the run is still there, with the same cards in both hands.
     sh("input keyevent 3"); time.sleep(2.5); was = kept("run"); assert was and was.startswith("1;"), was; had = run(); again = len(lines); sh(f"am force-stop {PKG}"); start(); screen("TITLE NONE", 60); until("the run to be offered", lambda: "이어 하기" in places(), 8); assert kept("run") == was, (was, kept("run")); shot("left")
-    if had["phase"] in ("READY", "PLAY"): press("이어 하기"); screen("PLAY NONE"); now = until("the run once more", lambda: any(l.startswith("run ") for l in lines[again:]) and run(), 40); assert now["table"] == had["table"] and now["score"] >= had["score"], (had, now); say("a run the system has closed goes on")
+    if had["phase"] in ("READY", "PLAY"): press("이어 하기"); screen("PLAY NONE"); until("the run once more", lambda: any(l.startswith("run ") for l in lines[again:]), 40); now = run(); assert now["table"] == had["table"] and now["score"] >= had["score"], (had, now); say("a run the system has closed goes on")
     else: press("이어 하기"); say("(the table was over already)")
     lose(); time.sleep(.6); shot("lost")
     # Going on for an ad, if one came (that is up to the network): the test ad is watched, closed, and the table goes on.
