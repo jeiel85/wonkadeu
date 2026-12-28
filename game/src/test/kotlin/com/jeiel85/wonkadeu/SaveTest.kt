@@ -22,4 +22,28 @@ class SaveTest {
         for (f in Foe.entries) assertEquals("$f: says something when it does something", f.every > 0f, Words.act(f).isNotEmpty())
     }
     @Test fun `no ad before the second run is over nor soon after another`() { val b = Breaks(); assertFalse(b.due(1000)); b.finished(); assertFalse(b.due(1000)); b.finished(); assertTrue(b.due(1000)); b.shown(1000); assertFalse(b.due(1179)); assertTrue(b.due(1180)) }
+
+    @Test fun `a run goes on just as it stood`() {
+        var won = 0; var lost = 0; var bombs = 0; var cries = 0
+        for (seed in 1..12) {
+            val r = Run(seed, IntArray(Gear.entries.size) { minOf(seed % 3, Gear.entries[it].most) }, Back.entries[seed % Back.entries.size]); val hand = Player(if (seed % 3 == 0) Bot.CASUAL else Bot.SKILLED, seed); val dice = kotlin.random.Random(seed); var t = 0; var was = -1
+            fun same(): Run {
+                val q = Run.read(r.line)!!; assertEquals(r.line.split(";").filterIndexed { i, _ -> i != 4 }, q.line.split(";").filterIndexed { i, _ -> i != 4 }); assertEquals(if (r.phase == Phase.PLAY) Phase.READY else r.phase, q.phase); assertEquals(r.foe, q.foe); assertEquals(r.top, q.top); for (k in Knack.entries) assertEquals(r[k], q[k])
+                assertEquals("the same dice every time", q.offers(), Run.read(r.line)!!.offers()); for (k in 0 until minOf(r.open, r.mine.size)) if (r.bomb > 0) assertEquals(r.can(r.mine[k]), q.can(r.mine[k])); return Run.read(r.line)!!
+            }
+            while (!r.lost && r.stage < 6 && t++ < 60 * 400) {
+                if (r.phase == Phase.WON) { won++; same(); r.offers().firstOrNull()?.let(r::add); same(); r.next() }
+                r.step(1f / 60); hand.step(r, 1f / 60); r.events.clear(); if (r.played != was || t % 40 == 0) { was = r.played; if (r.bomb > 0) bombs++; if (r.last >= 0) cries++; same() }
+            }
+            if (r.lost) { lost++; val q = same(); q.revive(); assertEquals(Phase.READY, q.phase); assertTrue(q.mine.isNotEmpty() && q.his.isNotEmpty()) }
+            // What was read plays on to an end like any other.
+            val q = Run.read(r.line)!!; if (q.phase == Phase.READY) { val h = Player(Bot.SKILLED, seed); var k = 0; while ((q.phase == Phase.READY || q.phase == Phase.PLAY) && k++ < 60 * 300) { q.step(1f / 60); h.step(q, 1f / 60); q.events.clear() }; assertTrue(q.phase == Phase.WON || q.phase == Phase.LOST) }
+        }
+        assertTrue("won $won", won > 5); assertTrue("lost $lost", lost > 1); assertTrue("bombs $bombs", bombs > 10); assertTrue("cries $cries", cries > 5)
+    }
+    @Test fun `a line of a run that makes no sense is not believed`() {
+        val good = Run(7).line; assertNotNull(Run.read(good)); val p = good.split(";")
+        fun with(i: Int, v: String) = p.toMutableList().also { it[i] = v }.joinToString(";")
+        for (bad in listOf("", "x", "$good;1", with(0, "2"), with(2, "99"), with(3, "-1"), with(4, "9"), with(5, "0"), with(5, "99"), with(6, "2"), with(7, "3"), with(7, "99"), with(10, "0"), with(13, "-5"), with(18, "0,0"), with(18, p[18].replaceFirst("0", "9")), with(19, p[19] + ",0"), with(20, ""), with(20, p[20] + ",3"), with(23, ""), with(22, p[22].substringAfter(",")))) assertNull(bad, Run.read(bad))
+    }
 }

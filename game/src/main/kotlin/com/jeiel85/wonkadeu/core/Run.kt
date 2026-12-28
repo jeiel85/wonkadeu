@@ -2,6 +2,7 @@ package com.jeiel85.wonkadeu.core
 
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlin.random.Random
 
 enum class Phase { /** Cards are dealt; nobody may play yet. */ READY, PLAY, /** I have no card left. */ WON, LOST }
@@ -35,7 +36,7 @@ enum class Why { DECK, /** For a card that did not fit. */ WRONG, ATTACK, SHOUT,
 
 /** One run: table after table, one person at each. Both play at the same time. Nothing here is drawn or heard: what happens is put into `events`. */
 class Run(val seed: Int, private val gear: IntArray = IntArray(Gear.entries.size), val back: Back = Back.PLAIN) {
-    private val rng = Random(seed)
+    private var rng = Random(seed)
     private val knacks = IntArray(Knack.entries.size)
     operator fun get(k: Knack) = knacks[k.ordinal]
     private fun g(x: Gear) = gear[x.ordinal]
@@ -215,9 +216,29 @@ class Run(val seed: Int, private val gear: IntArray = IntArray(Gear.entries.size
         events += Event.Tricked(foe.trick, slot)
     }
 
+    /** The run as it stands, as one line: what is left of it when the system closes the game. The cards lie as they lay; what only lasts a moment (ice, a chain, cards turned down) is not in it. */
+    val line: String get() = (listOf(1, seed, back.ordinal, stage, phase.ordinal, open, if (wild) 1 else 0, bomb, on, rally, last, best, bestRally, score, played, (time * 10).roundToInt(), (whole * 1000).roundToInt(), (foeShout * 1000).roundToInt()) + listOf(knacks.toList(), gear.toList(), mine, his, deck, pile).map { it.joinToString(",") }).joinToString(";")
+
     // ---- Between the tables
     fun offers(): List<Knack> = Knack.entries.filter { this[it] < it.most }.shuffled(rng).take(Rules.OFFERS)
     fun add(k: Knack) { check(this[k] < k.most); knacks[k.ordinal]++ }
     /** Lost, and going on all the same: half of my cards are gone, and the other takes three. */
     fun revive() { check(lost); val n = max(2, mine.size / 2); while (mine.size > n) deck += mine.removeAt(mine.lastIndex); open = Rules.OPEN; hidden.fill(0f); repeat(3) { fresh()?.let { his += it } }; bomb = 0; on = -1; last = -1; ice.fill(0f); lock = 0f; chain = 0; covered = 0f; asleep = 0f; wait = Rules.READY; think = pace * 1.2f; phase = Phase.READY }
+
+    companion object {
+        /** The run that wrote this line; null where the line makes no sense. A table that was being played begins with the moment of getting ready. */
+        fun read(line: String): Run? {
+            val p = line.split(";"); if (p.size != 24 || p[0] != "1") return null
+            val n = p.subList(0, 18).map { it.toIntOrNull() ?: return null }; val back = Back.entries.getOrNull(n[2]) ?: return null; val phase = Phase.entries.getOrNull(n[4]) ?: return null
+            if (n[3] !in 0..9999 || n[5] !in Rules.OPEN..Rules.WIDEST || n[6] !in 0..1 || n[7] !in 0..20 || n[8] !in -1..1 || n[7] > 0 && n[8] < 0 || n[10] !in -1..1 || n.drop(11).any { it < 0 } || n[9] < 0) return null
+            fun numbers(s: String): List<Int>? = if (s.isEmpty()) emptyList() else s.split(",").map { it.toIntOrNull() ?: return null }
+            val l = p.drop(18).map { numbers(it) ?: return null }; if (l[0].size != Knack.entries.size || Knack.entries.any { l[0][it.ordinal] !in 0..it.most } || l[1].size != Gear.entries.size || Gear.entries.any { l[1][it.ordinal] !in 0..it.most }) return null
+            // (Every card is somewhere, and only once.)
+            if (l.drop(2).flatten().sorted() != (0 until 54).toList() || l[5].isEmpty() || n[10] >= 0 && l[2 + n[10]].size != 1 || phase.ordinal <= Phase.PLAY.ordinal && (l[2].isEmpty() || l[3].isEmpty())) return null
+            // (Dice of its own from here on, the same every time this line is read.)
+            val r = Run(n[1], l[1].toIntArray(), back); r.rng = Random(line.hashCode()); r.stage = n[3]; r.table(); l[0].forEachIndexed { i, v -> r.knacks[i] = v }
+            r.mine.clear(); r.mine += l[2]; r.his.clear(); r.his += l[3]; r.deck.clear(); r.deck += l[4]; r.pile.clear(); r.pile += l[5]
+            r.phase = if (phase == Phase.PLAY) Phase.READY else phase; r.open = n[5]; r.wild = n[6] == 1; r.bomb = n[7]; r.on = n[8]; r.rally = n[9]; r.last = n[10]; r.best = n[11]; r.bestRally = n[12]; r.score = n[13]; r.played = n[14]; r.time = n[15] / 10f; r.whole = n[16] / 1000f; r.fuse = r.whole; r.foeShout = n[17] / 1000f; r.events.clear(); return r
+        }
+    }
 }
