@@ -1,6 +1,14 @@
-# 원카드
+<img src="docs/icon.webp" width="112" align="right" alt="원카드 아이콘">
+
+# 원카드 — 실시간 카드 게임
 
 차례가 없는 원카드입니다. 바닥과 무늬나 숫자가 같으면 언제든, 먼저 내리치는 사람이 임자입니다. 콧물 꼬마부터 전설의 할머니까지 동네 사람 열둘과 붙습니다.
+
+**[소개 페이지](https://jeiel85.github.io/wonkadeu/)** · [Play 비공개 테스트 참여](https://play.google.com/apps/testing/com.jeiel85.wonkadeu)([테스터 그룹](https://groups.google.com/g/sitdory-tester) 가입 후) · [개인정보처리방침](https://jeiel85.github.io/wonkadeu/privacy.html)
+
+| 영어 이름 | 장르 | 기기 | 기술 | 상태 |
+|---|---|---|---|---|
+| One Card | 실시간 카드 게임 | Android 8.0 이상 | Kotlin · libGDX | Google Play 비공개 테스트 |
 
 - 패키지: `com.jeiel85.wonkadeu` (디버그는 `.debug`). Google Play 비공개 테스트에 올립니다([docs/PLAY_RELEASE.md](docs/PLAY_RELEASE.md)). GitHub에는 소스만 있고 APK는 내지 않습니다.
 - 0.2.1까지는 곰·여우·부엉이와 번갈아 두는 보통 원카드였습니다. 0.3.0에서 규칙·그림·소리·엔진을 모두 새로 만들었습니다([docs/DECISIONS.md](docs/DECISIONS.md)).

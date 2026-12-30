@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>원카드 · 실시간 카드 게임</title>
+<meta name="description" content="차례가 없는 원카드. 무늬나 숫자가 같으면 먼저 내리치는 사람이 임자, 콧물 꼬마부터 전설의 할머니까지 열둘과 붙습니다">
+<link rel="canonical" href="https://jeiel85.github.io/wonkadeu/">
+<link rel="icon" href="icon.webp">
+<meta property="og:type" content="website">
+<meta property="og:title" content="원카드 · 실시간 카드 게임">
+<meta property="og:description" content="차례가 없는 원카드. 무늬나 숫자가 같으면 먼저 내리치는 사람이 임자, 콧물 꼬마부터 전설의 할머니까지 열둘과 붙습니다">
+<meta property="og:url" content="https://jeiel85.github.io/wonkadeu/">
+<meta property="og:image" content="https://jeiel85.github.io/wonkadeu/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#fba55a">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root{color-scheme:light;--key:#fba55a;--on:#23170c;--bg:#fef2e7;--ink:#29201b;--soft:#645b54;--card:#fcd1ac}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.7 "Pretendard Variable",Pretendard,"Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:break-word;overflow-x:clip}
+h1,h2{font-family:"Black Han Sans","Pretendard Variable","Malgun Gothic",sans-serif;font-weight:400;line-height:1.1;margin:0}
+header,section,footer{padding:clamp(36px,6vw,80px) max(6vw,20px)}
+header>div,section>div,footer>div{max-width:1120px;margin:auto}
+header{background:var(--key);color:var(--on)}
+header>div{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:clamp(24px,5vw,72px);align-items:center}
+h1{font-size:clamp(44px,8vw,92px)}
+.en{margin:10px 0 24px;font-size:18px;opacity:.85}
+.lead{font-size:clamp(17px,1.7vw,20px);max-width:34em;margin:0 0 28px}
+.art{display:block;width:min(100%,440px);height:auto;margin:auto;border-radius:22%;}
+nav a{display:inline-block;padding:12px 22px;margin:0 8px 8px 0;border:2px solid var(--on);border-radius:999px;color:var(--on);text-decoration:none;font-weight:700}
+nav .go{background:var(--on);color:var(--key)}
+a:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+.note{font-size:15px;margin:10px 0 0}.note a{color:inherit}
+h2{font-size:clamp(30px,4vw,44px);margin-bottom:28px}
+.shots{padding-block:clamp(28px,4vw,56px) 0}
+.shots>div{overflow-x:auto;display:flex;gap:20px;align-items:flex-start}
+.shots img{flex:1 0 auto;width:100%;min-width:860px;height:auto;border-radius:18px;display:block}
+ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+li{background:var(--card);border-radius:18px;padding:22px 24px}
+li:last-child:nth-child(odd){grid-column:1/-1}li p{margin:0}h3{margin:0 0 6px;font-size:19px}
+footer{background:var(--key);color:var(--on)}footer a{color:inherit}
+dl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;margin:0 0 32px}dt{font-size:14px;opacity:.85}dd{margin:2px 0 0;font-weight:700}
+footer p{margin:0;display:flex;flex-wrap:wrap;gap:8px 22px}
+@media(max-width:760px){header>div{grid-template-columns:minmax(0,1fr)}.art{width:min(72%,300px);order:-1}ul{grid-template-columns:minmax(0,1fr)}dl{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<header><div>
+<div><h1>원카드</h1><p class="en">One Card</p><p class="lead">차례가 없는 원카드입니다. 바닥과 무늬나 숫자가 같으면 언제든, 먼저 내리치는 사람이 임자입니다. 콧물 꼬마부터 전설의 할머니까지 동네 사람 열둘과 붙습니다.</p><nav><a class="go" href="https://play.google.com/apps/testing/com.jeiel85.wonkadeu">Play 테스트 참여</a><a href="https://github.com/jeiel85/wonkadeu">GitHub에서 소스 보기</a></nav><p class="note">테스트에 참여하려면 먼저 <a href="https://groups.google.com/g/sitdory-tester">테스터 그룹</a>에 가입해야 합니다.</p></div>
+<img class="art" src="icon.webp" width="512" height="512" alt="원카드 아이콘">
+</div></header>
+<main>
+<section class="shots"><div><img src="screens.jpg" width="1892" height="640" alt="원카드 화면" loading="lazy"></div></section>
+<section><div><h2>이렇게 놉니다</h2><ul>
+<li><h3>차례가 없습니다</h3><p>바닥 카드와 무늬나 숫자가 같은 카드를 누르면 바로 냅니다. 상대도 같은 때에 냅니다. 간발의 차(0.28초)로 늦은 카드는 받아 줍니다.</p></li>
+<li><p><b>틀리면</b> 손이 잠깐 굳고 한 장을 먹습니다. 낼 것이 없으면 더미를 눌러 한 장을 먹거나 바닥이 바뀌기를 기다립니다. 둘 다 낼 것이 없으면 새 카드가 저절로 펴집니다.</p></li>
+<li><h3>먹이기</h3><p>2는 두 장, A는 석 장, 조커는 다섯 장과 일곱 장. 심지가 타는 동안 같거나 더 센 공격 카드로 받아치면 수가 합쳐져 돌아갑니다. 3은 무엇이든 막습니다.</p></li>
+<li><p><b>J</b> 상대를 얼립니다. <b>Q</b> 내 카드 한 장을 보냅니다. <b>K</b> 같은 무늬를 몽땅 데리고 나갑니다. <b>7</b> 위에는 아무거나 낼 수 있습니다.</p></li>
+<li><h3>원카드!</h3><p>누구든 한 장이 남으면 단추가 튀어나옵니다. 먼저 외친 쪽이 이깁니다. 늦은 쪽이 카드를 먹습니다.</p></li>
+<li><p>먼저 손을 털면 이기고, 스무 장을 들면 파묻혀 집니다.</p></li>
+<li><h3>손재주 12가지</h3><p>이길 때마다 셋 가운데 하나를 익힙니다. 이웃 숫자도 내기, 매운 2, 소매 속 조커….</p></li>
+<li><h3>동네 사람 12명</h3><p>졸고, 수다로 바닥을 가리고, 송판을 깨 손을 저리게 하고, 좋은 카드를 바꿔치기합니다. 할머니를 이기면 더 빨라진 사람들이 다시 옵니다.</p></li>
+<li><h3>별난 판</h3><p>넷째 자리부터 계단 판, 불난 판, 짧은 판이 섞여 옵니다. 둘 모두에게 똑같이 붙는 규칙입니다.</p></li>
+<li><p>지면 광고를 보고(광고를 없앤 사람은 바로) 한 번 카드 절반을 버리고 계속할 수 있습니다.</p></li>
+</ul></div></section>
+</main>
+<footer><div>
+<dl><div><dt>종류</dt><dd>실시간 카드 게임</dd></div><div><dt>기기</dt><dd>Android 8.0 이상</dd></div><div><dt>상태</dt><dd>Google Play 비공개 테스트 중</dd></div><div><dt>만든 방법</dt><dd>Kotlin, libGDX</dd></div></dl>
+<p><a href="https://github.com/jeiel85/wonkadeu">소스 저장소</a><a href="privacy.html">개인정보처리방침</a><a href="https://jeiel85.github.io/ko/">EL Studio의 다른 앱</a></p>
+</div></footer>
+</body>
+</html>
